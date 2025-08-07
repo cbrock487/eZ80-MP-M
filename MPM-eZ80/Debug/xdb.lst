@@ -1,0 +1,872 @@
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   1
+
+
+PC     Object              I  Line    Source 
+                           A     1    ;		subttl	MP/M II  hard disk  blocking / deblocking module
+                           A     4    	list
+                           A     5    
+                           A     6    	.comment	"
+                           A     7    
+                           A     8    26 Feb 2025 update:
+                           A     9    This is the first version in which Compact Flash is addressed with I/O instructions using CPU CS3.
+                           A    10    
+                           A    11    	"
+                           A    12    
+                           A    13    
+                           A    14    
+                           A    15    
+                           A    16    
+                           A    17    
+                           A    18    
+       00000006            A    19    UndfrWrTimeout		equ		6		;41.6 seconds (duration of WatchDog loop) X 10 = over 4 seconds
+                           A    20    
+                           A    21    ;	index equates for use in XDB and XIOSDRV as the local DPB's
+                           A    22    
+       00000014            A    23    XDVsize			equ		WrBufTimer +1
+                           A    24    
+       00000003            A    25    CurrentReadSector	equ		3				;the first three bytes of the XDV contain the address o
+       00000006            A    26    CurrentWriteSector	equ		6
+                           A    27    
+       00000009            A    28    ReadBufferBaseAdr	equ		9
+       0000000C            A    29    WriteBufferBaseAdr	equ		12
+                           A    30    
+       0000000F            A    31    DriveOffset		equ		15
+                           A    32    
+       00000012            A    33    WrBufActive		equ		18
+       00000013            A    34    WrBufTimer		equ		19
+                           A    35    
+                           A    36    
+                           A    37    	external	XDVa,Xdos.ADL
+                           A    38    	public		SectorTranslate,HomeDisk,SetTrack,SetSector,ResetCompactFlash
+                           A    39    
+                           A    40    
+                           A    41    ;	reset Compact Flash mass storage device one time at power-on initialization -CALLed once from X
+                           A    42    
+                           A    43    	segment		System_Bank
+                           A    44    	.assume		ADL = 1
+                           A    45    
+                           A    46    	.comment	"
+                           A    47    
+                           A    48    ResetCompactFlash:	LD		A,%13
+                           A    49    			LD		(CFoutput0),A			;start with CF0 and CF1 Chip Enables both inactive
+                           A    50    
+                           A    51    			LD		B,32
+                           A    52    			DJNZ		$				;delay
+                           A    53    
+                           A    54    			LD		A,%9B				;activate reset on both CF0 and CF1 whilekeeping their resp
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   2
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+                           A    55    			LD		(CFoutput0),A			;activate Reset while keeping CE1 inactive
+                           A    56    
+                           A    57    			LD		B,32
+                           A    58    			DJNZ		$
+                           A    59    
+                           A    60    			LD		A,%13				;de-activate both Resets
+                           A    61    			LD		(CFoutput0),A
+                           A    62    
+                           A    63    			LD		B,32
+                           A    64    			DJNZ		$
+                           A    65    
+                           A    66    			LD		A,%02;12			;keep Resets de-activated & enable CE1 on CF0
+                           A    67    			LD		(CFoutput0),A
+                           A    68    			RET.L
+                           A    69    	"
+                           A    70    
+C0B7F3 01502000            A    71    ResetCompactFlash:	LD		BC,CFoutput0 
+                           A    72    
+C0B7F7 3E02                A    73    $$:			LD		A,%02	;13
+C0B7F9 ED79                A    74    			OUT		(BC),A				;start with CF0 and CF1 Chip Enables both inactive
+C0B7FB 5BC9                A    75    	ret.L
+C0B7FD 3E20                A    76    			LD		A,32
+C0B7FF 3D                  A    77    $$:			DEC		A
+C0B800 20 FD               A    78    			JR		NZ,$B				;delay
+                           A    79    
+C0B802 3E9B                A    80    			LD		A,%9B				;activate reset on both CF0 and CF1 whilekeeping their resp
+C0B804 ED79                A    81    			OUT		(BC),A				;activate Reset while keeping CE1 inactive
+                           A    82    
+C0B806 3E20                A    83    			LD		A,32
+C0B808 3D                  A    84    $$:			DEC		A
+C0B809 20 FD               A    85    			JR		NZ,$B				;delay
+                           A    86    
+C0B80B 3E13                A    87    			LD		A,%13				;de-activate both Resets
+C0B80D ED79                A    88    			OUT		(BC),A
+                           A    89    
+C0B80F 3E20                A    90    			LD		A,32
+C0B811 3D                  A    91    $$:			DEC		A
+C0B812 20 FD               A    92    			JR		NZ,$B				;delay
+                           A    93    
+C0B814 3E02                A    94    			LD		A,%02				;keep Resets de-activated & enable CE1 on CF0
+C0B816 ED79                A    95    			OUT		(BC),A
+                           A    96    
+C0B818 5BC9                A    97    			RET.L
+                           A    98    
+                           A    99    
+                           A   100    ;	enter:		BC = sector number, DE = translation table address or 0000 for do not translate
+                           A   101    ;	return:		HL = new sector number
+                           A   102    		
+                           A   103    
+C0B81A 60                  A   104    SectorTranslate:	LD		H,B				;assume no sector translation required
+C0B81B 69                  A   105    			LD		L,C
+                           A   106    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   3
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+C0B81C                     A   107    HomeDisk:
+C0B81C                     A   108    SetTrack:								;set logical track address	-only used for floppies which i
+C0B81C                     A   109    SetSector:								;set logical sector number
+C0B81C 5BC9                A   110    			RET.L
+                           A   111    
+                           A   112    
+                           A   113    
+                           A   114    ;	Even though these routines are CALLed by Z80-mode BNKBDOS, these routines are in ADL-mode.
+                           A   115    ;	Enter:	C = drive
+                           A   116    
+                           A   117    	public	SelectDisk
+                           A   118    
+                           A   119    
+C0B81E                     A   120    SelectDisk:	;	LD		A,C
+                           A   121    		;	LD		(CurrentDrive),A		;in case WatchDog needs it
+                           A   122    
+C0B81E 0614                A   123    			LD		B,XDVsize
+C0B820 ED4C                A   124    			MLT		BC
+                           A   125    
+C0B822 21 B3 76 C0         A   126    			LD		HL,XDVa				;base address of all XDVs
+C0B826 09                  A   127    			ADD		HL,BC
+C0B827 22 C8 B9 C0         A   128    			LD		(CurrentXDV),HL			;IX base address for later
+                           A   129    
+C0B82B ED27                A   130    			LD		HL,(HL)				;pickup the DPH in DE in preparation for exit
+C0B82D 5BC9                A   131    			RET.L						;since all 26 drives are implemented, there is no possibili
+                           A   132    
+                           A   133    
+                           A   134    	public		SetDMAaddress
+                           A   135    
+C0B82F 78                  A   136    SetDMAaddress:		LD		A,B
+C0B830 A1                  A   137    			AND		A,C
+C0B831 3C                  A   138    			INC		A
+C0B832 CA 43 B9 C0         A   139    			JP		Z,FlushDrive
+                           A   140    
+C0B836 ED43 BC B9 C0       A   141    			LD		(atDMAaddress),BC		;Upper byte is undefined for now, but stored
+C0B83B 5BC9                A   142    			RET.L
+                           A   143    
+                           A   144    
+                           A   145    	public		ReadDisk
+                           A   146    
+C0B83D                     A   147    ReadDisk:
+C0B83D 5BCD 66 B9 C0       A   148    			CALL.IL		RWinit				;find the destination bank, physical sectors and 128 by
+                           A   149    
+                           A   150    
+                           A   151    ;	RWinit has just provided DE = ReqPhysSect and IX -> XDV for the selected drive
+                           A   152    
+                           A   153    
+                           A   154    ;	first, check to see if ReqPhysSect is the same as what's in RdBuffer
+                           A   155    
+C0B842 DD2703              A   156    			LD		HL,(IX +CurrentReadSector)
+C0B845 BF                  A   157    			CP		A,A
+C0B846 ED52                A   158    			SBC		HL,DE
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   4
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+                           A   159    
+C0B848 28 1C               A   160    			JR		Z,RdRecFromRdBuf		;it's in the read buffer, get it directly from there
+                           A   161    
+                           A   162    
+                           A   163    ;	it isn't. next, check to see if ReqPhysSect is the same as what's in WrBuffer
+                           A   164    
+C0B84A DD2706              A   165    			LD		HL,(IX +CurrentWriteSector)
+C0B84D BF                  A   166    			CP		A
+C0B84E ED52                A   167    			SBC		HL,DE
+                           A   168    
+C0B850 DD270C              A   169    			LD		HL,(IX +WriteBufferBaseAdr)
+C0B853 28 14               A   170    			JR		Z,ReadRecord			;it's in the write buffer, get it directly from there
+                           A   171    
+                           A   172    
+                           A   173    ;	it is in neither in RdBuffer or WrBuffer, so do a physical read into RdBuffer
+                           A   174    
+                           A   175    
+C0B855 DD2709              A   176    			LD		HL,(IX +ReadBufferBaseAdr)	;change to RdBuffer
+                           A   177    
+C0B858 5BCD D7 B9 C0       A   178    			CALL.IL		CFread				;fill up RdBuffer since it is in neither buffer
+                           A   179    
+C0B85D 5BC0                A   180    			RET.L		NZ				;if there were any errors, go back to BDOS now
+                           A   181    
+                           A   182    
+                           A   183    ;	The proper sector is in RdBuffer, so now name the buffer and recall the RdBuffer address
+                           A   184    
+C0B85F 2A C1 B9 C0         A   185    			LD		HL,(ReqPhysSect)
+                           A   186    
+C0B863 DD2F03              A   187    			LD		(IX +CurrentReadSector),HL	;name RdBuffer
+                           A   188    
+C0B866 DD2709              A   189    RdRecFromRdBuf:		LD		HL, (IX +ReadBufferBaseAdr)
+                           A   190    
+                           A   191    
+                           A   192    ;	deliver the logical 128 byte record to the user bank at the address contained in atDMA
+                           A   193    
+                           A   194    ;	Enter: with source buffer address in HL, a logical record can be delivered from RdBuffer or WrB
+                           A   195    
+                           A   196    
+                           A   197    
+                           A   198    ;	First, compute which 128 byte logical record address within the buffer
+                           A   199    
+                           A   200    
+C0B869 ED5B C4 B9 C0       A   201    ReadRecord:		LD		DE,(LogicalRecordOffset)
+C0B86E 19                  A   202    			ADD		HL,DE				;HL -> address inside the read buffer
+                           A   203    
+C0B86F ED5B BC B9 C0       A   204    			LD		DE,(atDMAaddress)		;DE -> User App address to receive the 128 byte record
+C0B874 01800000            A   205    			LD		BC,128				;byte count
+                           A   206    
+                           A   207    
+                           A   208    ;	Next, check whether the delivery address is in Common Bank or is below CommonBank
+                           A   209    
+C0B878 7A                  A   210    			LD		A,D
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   5
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+C0B879 FEE0                A   211    			CP		CommonBankHighByte
+C0B87B 30 05               A   212    			JR		NC,$F				;it's in Common, transfer method is slightly different
+                           A   213    
+C0B87D EDB0                A   214    			LDIR						;move a 128 byte record
+                           A   215    
+C0B87F 97                  A   216    			SUB		A				;tell BDOS that no errors occurred (if exiting to BDOS)
+C0B880 5BC9                A   217    			RET.L
+                           A   218    
+                           A   219    
+C0B882 41                  A   220    $$:			LD		B,C				;move the byte count into B since we're switching to DJNZ
+                           A   221    
+C0B883 7E                  A   222    $$:			LD		A,(HL)
+C0B884 5212                A   223    			LD.S		(DE),A				;guaranteed to always be pointing to Common
+C0B886 23                  A   224    			INC		HL
+C0B887 5213                A   225    			INC.S		DE
+                           A   226    	
+C0B889 10 F8               A   227    			DJNZ		$B
+                           A   228    
+                           A   229    
+C0B88B 97                  A   230    			SUB		A				;tell BDOS that no errors occurred (if exiting to BDOS)
+C0B88C 5BC9                A   231    			RET.L
+                           A   232    
+                           A   233    
+                           A   234    
+                           A   235    
+                           A   236    ;	0 = deffered write				1 = directory write
+                           A   237    ;	2 = write to first record of unallocated block	3 = floppy write
+                           A   238    
+                           A   239    
+                           A   240    ;		XIOS write entry point		-uses the absolute record number provided in 24-bit DE
+                           A   241    
+                           A   242    	public		WriteDisk
+                           A   243    
+C0B88E                     A   244    WriteDisk:
+C0B88E 5BCD 66 B9 C0       A   245    			CALL.IL		RWinit				;find the destination bank and physical sector number
+                           A   246    
+C0B893 79                  A   247    			LD		A,C
+C0B894 32 C7 B9 C0         A   248    			LD		(WriteType),A			;save in case needed by WriteDeferred
+                           A   249    
+C0B898 0D                  A   250    			DEC		C
+C0B899 5BCC 3D B9 C0       A   251    			CALL.IL		Z,SetBufTimer			;condition 1 DIR update
+                           A   252    
+C0B89E 0D                  A   253    			DEC		C
+C0B89F CA 25 B9 C0         A   254    			JP		Z,Write1stUnAllo		;condition 2
+                           A   255    
+C0B8A3 0D                  A   256    			DEC		C
+C0B8A4 5BCC 3D B9 C0       A   257    			CALL.IL		Z,SetBufTimer			;condition 3 -this floppy is (non DIR) write is hot
+                           A   258    
+C0B8A9 28 7A               A   259    			JR		Z,Write1stUnAllo
+                           A   260    
+                           A   261    ;	Condition 0  -deferred record write
+                           A   262    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   6
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+                           A   263    ;	first, see if ReqPhysSect matches with WrBuffer
+                           A   264    
+C0B8AB DD2706              A   265    WriteDeferred:		LD		HL,(IX +CurrentWriteSector)
+C0B8AE BF                  A   266    			CP		A
+C0B8AF ED52                A   267    			SBC		HL,DE
+C0B8B1 28 47               A   268    			JR		Z,GetRecord			;buffer matches, no need to pre-read
+                           A   269    
+C0B8B3 5BCD 48 B9 C0       A   270    			CALL.IL		FlushBuffer			;buffer doesn't match, flush buffer if necessary
+                           A   271    
+C0B8B8 5BC0                A   272    			RET.L		NZ
+                           A   273    
+C0B8BA 3A C7 B9 C0         A   274    			LD		A,(WriteType)
+C0B8BE FE03                A   275    			CP		3
+C0B8C0 5BCC 3D B9 C0       A   276    			CALL.IL		Z,SetBufTimer
+                           A   277    
+C0B8C5 FE01                A   278    			CP		1
+C0B8C7 5BCC 3D B9 C0       A   279    			CALL.IL		Z,SetBufTimer			;make sure TimeOut flag is turned back on after the
+                           A   280    
+C0B8CC DD2703              A   281    			LD		HL,(IX +CurrentReadSector)
+C0B8CF BF                  A   282    			CP		A
+C0B8D0 ED52                A   283    			SBC		HL,DE
+C0B8D2 20 14               A   284    			JR		NZ,PreRead			;no match, it is in neither buffer, so preread into WrBuffe
+                           A   285    
+                           A   286    
+                           A   287    ;	ReqPhysSect matches with RdBuffer, but ReqPhysSect is a write sector, so swap buffers
+                           A   288    
+C0B8D4 DD2709              A   289    			LD		HL,(IX +ReadBufferBaseAdr)
+C0B8D7 DD070C              A   290    			LD		BC,(IX +WriteBufferBaseAdr)
+                           A   291    
+C0B8DA DD0F09              A   292    			LD		(IX +ReadBufferBaseAdr),BC
+C0B8DD DD2F0C              A   293    			LD		(IX +WriteBufferBaseAdr),HL
+                           A   294    
+                           A   295    
+                           A   296    ;	since we swappped buffers, mark the read buffer with sector that used to be
+                           A   297    ;	the write buffer which has already been checked for flushing
+                           A   298    
+C0B8E0 DD2706              A   299    			LD		HL,(IX +CurrentWriteSector)
+                           A   300    
+C0B8E3 DD2F03              A   301    			LD		(IX +CurrentReadSector),HL
+                           A   302    
+C0B8E6 18 0F               A   303    			JR		NameWrBuffer			;done -we just "preread" from RdBuffer
+                           A   304    
+                           A   305    
+                           A   306    ;	pre-read is apparently necessary 
+                           A   307    
+C0B8E8 DD270C              A   308    PreRead:		LD		HL,(IX +WriteBufferBaseAdr)
+                           A   309    
+C0B8EB 5BCD D7 B9 C0       A   310    			CALL.IL		CFread
+C0B8F0 5BC0                A   311    			RET.L		NZ				;failed  ... return to sender with error code
+                           A   312    
+C0B8F2 ED5B C1 B9 C0       A   313    			LD		DE,(ReqPhysSect)
+                           A   314    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   7
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+C0B8F7 DD1F06              A   315    NameWrBuffer:		LD		(IX +CurrentWriteSector),DE	;name or rename the write buffer
+                           A   316    
+                           A   317    
+                           A   318    
+                           A   319    ;	get a logical record from the user's DMA address and transfer it to the write buffer
+                           A   320    
+                           A   321    ;	Enter:	nothing required -WriteBuffer has been prepared
+                           A   322    
+                           A   323    
+C0B8FA DD3612FF            A   324    GetRecord:		LD		(IX +WrBufActive),True
+                           A   325    
+C0B8FE DD270C              A   326    			LD		HL,(IX +WriteBufferBaseAdr)
+C0B901 ED5B C4 B9 C0       A   327    			LD		DE,(LogicalRecordOffset)
+C0B906 19                  A   328    			ADD		HL,DE
+C0B907 EB                  A   329    			EX		DE,HL				;DE-> address inside Write Buffer to transfer the 128byte r
+                           A   330    
+C0B908 2A BC B9 C0         A   331    			LD		HL,(atDMAaddress)		;HL -> User App address to get the 128 byte record from
+C0B90C 01800000            A   332    			LD		BC,128
+C0B910 7C                  A   333    			LD		A,H
+C0B911 FEE0                A   334    			CP		CommonBankHighByte
+C0B913 30 05               A   335    			JR		NC,$F				;it's in Common, tranfer method is slightly different
+                           A   336    
+C0B915 EDB0                A   337    			LDIR						;move a 128 byte record
+                           A   338    
+C0B917 97                  A   339    			SUB		A				;tell BDOS that no errors occurred (if exiting to BDOS)
+C0B918 5BC9                A   340    			RET.L
+                           A   341    
+                           A   342    
+C0B91A 41                  A   343    $$:			LD		B,C				;move the byte count to B
+C0B91B                     A   344    $$:
+C0B91B 527E                A   345    			LD.S		A,(HL)
+C0B91D 12                  A   346    			LD		(DE),A				;guaranteed to always be pointing to Common
+C0B91E 23                  A   347    			INC		HL
+C0B91F 13                  A   348    			INC		DE
+C0B920 10 F9               A   349    			DJNZ		$B
+                           A   350    	
+C0B922 97                  A   351    			SUB		A				;tell BDOS that no errors occurred (if exiting to BDOS)
+C0B923 5BC9                A   352    			RET.L
+                           A   353    
+                           A   354    
+                           A   355    
+                           A   356    ;	Condition 2  -write to the first record of an unallocated block
+                           A   357    
+C0B925                     A   358    Write1stUnAllo:
+C0B925 5BCD 48 B9 C0       A   359    			CALL.IL		FlushBuffer			;if there is anything of value in WrBuffer, rid of it n
+                           A   360    
+C0B92A 5BC0                A   361    			RET.L		NZ
+                           A   362    
+C0B92C DD2703              A   363    			LD		HL,(IX +CurrentReadSector)
+C0B92F BF                  A   364    			CP		A
+C0B930 ED52                A   365    			SBC		HL,DE
+C0B932 20 C3               A   366    			JR		NZ,NameWrBuffer			;it isn't the same sector as what's in RdBuffer
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   8
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+                           A   367    
+C0B934 21FFFFFF            A   368    			LD		HL,-1
+C0B938 DD2F03              A   369    			LD		(IX +CurrentReadSector),HL	;to make it impossible to match
+                           A   370    
+C0B93B 18 BA               A   371    			JR		NameWrBuffer			;ignore what is already there & copy the record into th
+                           A   372    
+                           A   373    
+                           A   374    
+                           A   375    ;	Condition 1  -write to the directory or floppy, treat as ordinary write deferred, but with time
+                           A   376    
+C0B93D DD361306            A   377    SetBufTimer:		LD		(IX+WrBufTimer),UndfrWrTimeout	;set the write buffer timeout to 7 seco
+C0B941 5BC9                A   378    			RET.L
+                           A   379    
+                           A   380    
+C0B943 DD2A C8 B9 C0       A   381    FlushDrive:		LD		IX,(CurrentXDV)
+                           A   382    		
+C0B948 97                  A   383    FlushBuffer:		SUB		A,A				;zero out A
+C0B949 DDCB1246            A   384    			BIT		0,(IX +WrBufActive)
+C0B94D 5BC8                A   385    			RET.L		Z				;this drive doesn't need flushing
+                           A   386    
+C0B94F D5                  A   387    			PUSH		DE				;save what might be ReqPhysSect
+                           A   388    
+C0B950 DD1706              A   389    			LD		DE,(IX +CurrentWriteSector)
+                           A   390    
+C0B953 DD270C              A   391    			LD		HL,(IX +WriteBufferBaseAdr)
+                           A   392    
+                           A   393    
+                           A   394    ;	this is the only place where CFwrite is called !
+                           A   395    
+C0B956 5BCD 13 BA C0       A   396    			CALL.IL		CFwrite				;HL -> buffer and DE containing the physical sector num
+                           A   397    
+C0B95B D1                  A   398    			POP		DE
+                           A   399    
+C0B95C DD361200            A   400    			LD		(IX +WrBufActive),False		;Write Buffer is marked Inactive
+C0B960 DD3613FF            A   401    			LD		(IX +WrBufTimer),True		;Write Buffer Timer is set to inducate Not Active
+C0B964 5BC9                A   402    			RET.L						;return with A set to whatever return status
+                           A   403    
+                           A   404    
+                           A   405    
+                           A   406    	external	UserMemSeg
+                           A   407    
+                           A   408    ;	set the atDMAbank variable so that the record transfer takes place in the proper bank
+                           A   409    ;	UserMemSeg is set by RESBDOS just before it CALLs BNKBDOS
+                           A   410    
+                           A   411    ;	Enter	B,DE = CP/M 128 byte record number	C = Write type
+                           A   412    ;
+C0B966 FD21 C1 B9 C0       A   413    RWinit:			LD		IY,ReqPhysSect
+C0B96B FD1F00              A   414    			LD		(IY +0),DE
+C0B96E FD7002              A   415    			LD		(IY +2),B			;ReqPhysSect now has absolute 128 byte record number from B
+                           A   416    
+C0B971 7B                  A   417    			LD		A,E
+C0B972 E60F                A   418    			AND		(FlashBuffSize /128) -1		;mask off the unwanted bits
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   9
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+                           A   419    
+C0B974 1680                A   420    			LD		D,128				;put 128 in D
+C0B976 5F                  A   421    			LD		E,A
+C0B977 ED5C                A   422    			MLT		DE				;muliply the processed LSB by 128
+C0B979 ED53 C4 B9 C0       A   423    			LD		(LogicalRecordOffset),DE 	;this is the index inside the Flash buffer
+                           A   424    
+                           A   425    
+C0B97E 403A A0 EF          A   426    			LD.SIS		A,(UserMemSeg & %FFFF)		;returns with the user bank in A -a copy of PD 
+C0B982 3C                  A   427    			INC		A
+C0B983 28 01               A   428    			JR		Z,SysAdjusted			;MemSeg is FF for Resdent process
+                           A   429    
+C0B985 3D                  A   430    			DEC		A				;MemSeg is 00 for System Bank or Common, or has User Bank #
+                           A   431    
+C0B986 F6C0                A   432    SysAdjusted:		OR		A,SystemRAMbase			;System Bank and all User Banks are in C00000 -
+C0B988 32 BE B9 C0         A   433    			LD		(atDMAbank),A			;Upper byte has been calculated for ADL LDIRs
+                           A   434    
+                           A   435    
+                           A   436    ;	since atDMAbank only needs to be merged with the Upper byte, it need not be looked at
+                           A   437    
+                           A   438    
+                           A   439    ;	now process the 128 byte record number into the 512 byte Flash record to read with multisector 
+                           A   440    
+                           A   441    ;	compute the values for ReqPhysSect and LogRecOff
+                           A   442    
+                           A   443    ;	perform a /4 because 512 byte records means there are 1/4 as many flash device records as MP/M 
+                           A   444    
+C0B98C FDCB023E            A   445    			SRL		(IY +2)
+C0B990 FDCB011E            A   446    			RR		(IY +1)
+C0B994 FDCB001E            A   447    			RR		(IY +0)				;/2
+                           A   448    
+C0B998 FDCB023E            A   449    			SRL		(IY +2)
+C0B99C FDCB011E            A   450    			RR		(IY +1)
+C0B9A0 FDCB001E            A   451    			RR		(IY +0)				;/4
+                           A   452    
+                           A   453    
+                           A   454    ;	get processed 512 byte record within selected drive ReqPhysSect into DE
+                           A   455    
+C0B9A4 FD1700              A   456    			LD		DE,(IY +0)		
+                           A   457    
+C0B9A7 3EFC                A   458    			LD		A,~((FlashBuffSize /512) -1)
+C0B9A9 A3                  A   459    			AND		E
+C0B9AA 5F                  A   460    			LD		E,A				;force these bits to 0 because each 2048 buffer has 4 512 byte 
+                           A   461    
+                           A   462    
+                           A   463    ;	Now add the drive offset
+                           A   464    
+C0B9AB DD2A C8 B9 C0       A   465    			LD		IX,(CurrentXDV)			;IX -> to the current XDV . Set by SelectDisk
+                           A   466    
+C0B9B0 DD270F              A   467    			LD		HL,(IX +DriveOffset)
+C0B9B3 19                  A   468    			ADD		HL,DE
+C0B9B4 EB                  A   469    			EX		DE,HL				;DE now has 512 byte sector within entire Flash device
+C0B9B5 ED53 C1 B9 C0       A   470    			LD		(ReqPhysSect),DE
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  10
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+C0B9BA 5BC9                A   471    			RET.L						;now exit the full sector# in DE and IX -> current XDV
+                           A   472    
+                           A   473    
+C0B9BC                     A   474    atDMAaddress:		ds	2					;user DMA address
+C0B9BE                     A   475    atDMAbank:		ds	1					;Upper byte
+                           A   476    
+C0B9BF                     A   477    atSector:		ds	1					;sector number
+C0B9C0                     A   478    atTrack:		ds	1					;track number
+                           A   479    
+C0B9C1                     A   480    ReqPhysSect:		ds	3					;sector number to read from memory device
+                           A   481    
+C0B9C4                     A   482    LogicalRecordOffset:	ds	1					;logical 128 byte CP/M record offset into buffer
+C0B9C5 80                  A   483    			db	128
+C0B9C6 00                  A   484    			db	00
+                           A   485    
+C0B9C7                     A   486    WriteType:		ds	1					;passed parameter from BDOS
+C0B9C8                     A   487    CurrentXDV:		ds	3					;24bit
+C0B9CB                     A   488    CurrentDPH:		ds	3
+                           A   489    
+C0B9CE 102000              A   490    CFregister0		dw24	%002010		;%002000
+C0B9D1 112000              A   491    CFregister1		dw24	%002011		;%002001
+C0B9D4 172000              A   492    CFregister7		dw24	%002017		;%002007
+                           A   493    
+                           A   494    
+                           A   495    
+                           A   496    
+                           A   497    ;	Compact Flash Read Sector routine
+                           A   498    
+                           A   499    ;	Enter:	in ADL mode:	DE = 24-bit sector to read	HL = 24-bit address of buffer to transfer f
+                           A   500    ;	Exit:	Z = success, NZ = failure with A = failure bits
+                           A   501    
+                           A   502    
+C0B9D7 E5                  A   503    CFread:			PUSH		HL				;save buffer address
+C0B9D8 21 86 BA C0         A   504    			LD		HL,ReadSectorsCmdBlock +2	;point one past the sector count in the command blo
+                           A   505    
+C0B9DC ED1F                A   506    			LD		(HL),DE				;write the 24 bit sector number into the command block
+C0B9DE 2B                  A   507    			DEC		HL
+C0B9DF 2B                  A   508    			DEC		HL				;point HL to base of command block
+C0B9E0 5BCD 5F BA C0       A   509    			CALL.IL		SendCmdBlock			;send a Read command
+                           A   510    
+C0B9E5 FD2E04              A   511    			LD		IYL,FlashBuffSize /512		;# of 512 bytes sectors in the buffer
+C0B9E8 E1                  A   512    			POP		HL				;get back buffer address and put it into HL
+                           A   513    
+                           A   514    ;	Read Block of CF data
+                           A   515    
+                           A   516    ;	Enter:	after Read Command has been sent
+                           A   517    ;		DE = buffer address
+                           A   518    
+                           A   519    ;	Exit:	Z = success
+                           A   520    
+                           A   521    	external	CFreadBuffer
+                           A   522    	external	CFwriteBuffer
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  11
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+                           A   523    
+                           A   524    	.comment	"
+                           A   525    			LD		HL,(CFregister0)		;HL -> CF data register
+                           A   526    
+                           A   527    NextSectorRead:		LD		BC,(CFregister7)		;BC -> CF status register
+                           A   528    
+                           A   529    $$:			LD		A,(BC)
+                           A   530    			XOR		A,%58				;flip RDY and DSC and DRQ
+                           A   531    			JR		NZ,$B				;wait for BSY false and DRQ true
+                           A   532    
+                           A   533    			LD		BC,512				;# of bytes /sector to read
+                           A   534    
+                           A   535    $$:			LDI
+                           A   536    			DEC		HL				;keep HL -> constant
+                           A   537    			JP		PE,$B
+                           A   538    
+                           A   539    			DEC		IYL
+                           A   540    			JR		NZ,NextSectorRead
+                           A   541    
+                           A   542    			LD		BC,(CFregister7)		;look at compeletion status
+                           A   543    			LD		A,(BC)
+                           A   544    			BIT		0,A
+                           A   545    			JR		NZ,CFerror
+                           A   546    
+                           A   547    			SUB		A,A
+                           A   548    			RET.L
+                           A   549    
+                           A   550    	"
+                           A   551    
+C0B9E9 ED5B CE B9 C0       A   552    			LD		DE,(CFregister0)		;HL -> CF data register 0
+                           A   553    
+C0B9EE ED4B D4 B9 C0       A   554    NextSectorRead:		LD		BC,(CFregister7)		;BC -> CF status register 7
+                           A   555    
+C0B9F3 ED78                A   556    $$:			IN		A,(BC)
+C0B9F5 EE58                A   557    			XOR		A,%58				;flip RDY and DSC and DRQ
+C0B9F7 20 FA               A   558    			JR		NZ,$B				;wait for BSY false and DRQ true
+                           A   559    
+C0B9F9 01000200            A   560    			LD		BC,512				;# of bytes /sector to read
+                           A   561    
+C0B9FD F3                  A   562    			DI						;interrupts must be disabled here to prevent interference with 
+C0B9FE EDC2                A   563    			INIRX						;keep HL -> constant
+C0BA00 FB                  A   564    			EI
+                           A   565    
+C0BA01 FD2D                A   566    			DEC		IYL
+C0BA03 20 E9               A   567    			JR		NZ,NextSectorRead
+                           A   568    
+C0BA05 ED4B D4 B9 C0       A   569    			LD		BC,(CFregister7)		;look at compeletion status
+C0BA0A ED78                A   570    			IN		A,(BC)
+C0BA0C CB47                A   571    			BIT		0,A
+C0BA0E 20 41               A   572    			JR		NZ,CFerror
+                           A   573    
+C0BA10 97                  A   574    			SUB		A,A
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  12
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+C0BA11 5BC9                A   575    			RET.L
+                           A   576    
+                           A   577    
+                           A   578    
+                           A   579    
+                           A   580    ;	Compact Flash Read Sector routine
+                           A   581    
+                           A   582    ;	Enter:	in ADL mode
+                           A   583    ;		DE = 24-bit sector to read
+                           A   584    ;		HL = 24-bit address of buffer to transfer to the CF from
+                           A   585    
+                           A   586    ;	Exit:	Z = success, NZ = failure with A = failure bits
+                           A   587    
+                           A   588    ;	public		CFwrite
+                           A   589    
+C0BA13 E5                  A   590    CFwrite:		PUSH		HL				;save the buffer address
+C0BA14 21 8D BA C0         A   591    			LD		HL,WriteSectorsCmdBlock +2
+                           A   592    
+C0BA18 ED1F                A   593    			LD		(HL),DE				;write the 24 bit sector number into the command block
+C0BA1A 2B                  A   594    			DEC		HL
+C0BA1B 2B                  A   595    			DEC		HL
+C0BA1C 5BCD 5F BA C0       A   596    			CALL.IL		SendCmdBlock			;send Write command
+                           A   597    
+C0BA21 FD2E04              A   598    			LD		IYL,FlashBuffSize /512		;# of 512 byte sectors
+C0BA24 E1                  A   599    			POP		HL				;get back the buffer address into HL
+                           A   600    
+                           A   601    
+                           A   602    
+                           A   603    ;	Write Block of CF data
+                           A   604    
+                           A   605    ;	Enter:	IYL = # of sectors (from command block)	after Read Command has been sent
+                           A   606    ;		HL = buffer address
+                           A   607    ;	Exit:	Z = success
+                           A   608    	.comment	"
+                           A   609    
+                           A   610    			LD		DE,(CFregister0)		;DE -> CFdata register
+                           A   611    
+                           A   612    NextSectorWrite:	LD		BC,(CFregister7)		;BC -> CF status register
+                           A   613    
+                           A   614    $$:			LD		A,(BC)
+                           A   615    			XOR		A,%58				;flip RDY and DSC and DRQ
+                           A   616    			JR		NZ,$B				;wait for BSY false and DRQ true
+                           A   617    
+                           A   618    			LD		BC,512				;# of bytes per sector
+                           A   619    
+                           A   620    $$:			LDI
+                           A   621    			DEC		DE				;keep -> CF data register constant
+                           A   622    			JP		PE,$B
+                           A   623    
+                           A   624    			DEC		IYL
+                           A   625    			JR		NZ,NextSectorWrite
+                           A   626    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  13
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+                           A   627    			LD		BC,(CFregister7)		;look at compeletion status
+                           A   628    			LD		A,(BC)
+                           A   629    			BIT		0,A
+                           A   630    			JR		NZ,CFerror
+                           A   631    
+                           A   632    			SUB		A,A
+                           A   633    			RET.L
+                           A   634    
+                           A   635    
+                           A   636    CFerror:		SUB		A,A
+                           A   637    			INC		A
+                           A   638    			RET.L
+                           A   639    	"
+                           A   640    
+                           A   641    
+C0BA25 ED5B CE B9 C0       A   642    			LD		DE,(CFregister0)		;DE -> CFdata register
+                           A   643    
+C0BA2A ED4B D4 B9 C0       A   644    NextSectorWrite:	LD		BC,(CFregister7)		;BC -> CF status register
+                           A   645    
+C0BA2F ED78                A   646    $$:			IN		A,(BC)
+C0BA31 E688                A   647    			AND		A,%88				;mask off all but BUSY and DRQ
+C0BA33 EE08                A   648    			XOR		A,%08				;flip RDY and DSC and DRQ
+C0BA35 20 F8               A   649    			JR		NZ,$B				;wait DRQ
+                           A   650    
+C0BA37 01000200            A   651    			LD		BC,512				;# of bytes per sector
+                           A   652    
+C0BA3B F3                  A   653    			DI						;interrupts must be disabled here to prevent interference with 
+C0BA3C EDC3                A   654    			OTIRX						;DE -> CF data register0 constantly
+C0BA3E FB                  A   655    			EI
+                           A   656    
+C0BA3F FD2D                A   657    			DEC		IYL
+C0BA41 20 E7               A   658    			JR		NZ,NextSectorWrite
+                           A   659    
+C0BA43 ED4B D4 B9 C0       A   660    			LD		BC,(CFregister7)		;look at compeletion status
+                           A   661    			
+C0BA48 ED78                A   662    			IN		A,(BC)
+C0BA4A CB47                A   663    			BIT		0,A
+C0BA4C 20 03               A   664    			JR		NZ,CFerror
+                           A   665    
+C0BA4E 97                  A   666    			SUB		A,A
+C0BA4F 5BC9                A   667    			RET.L
+                           A   668    
+                           A   669    
+C0BA51 5F                  A   670    CFerror:		LD		E,A				;copy Register 7 status to E
+C0BA52 ED4B D1 B9 C0       A   671    			LD		BC,(CFregister1)
+C0BA57 ED78                A   672    			IN		A,(BC)				;get Register 1 error details
+C0BA59 18 FE               A   673    			JR		$				;freeze CPU here or otherwise commment out to report failure to
+                           A   674    
+C0BA5B 97                  A   675    			SUB		A,A
+C0BA5C 3C                  A   676    			INC		A
+C0BA5D 5BC9                A   677    			RET.L
+                           A   678    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  14
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+                           A   679    
+                           A   680    
+                           A   681    ;	Status & Alternate Status Registers
+                           A   682    ;	Send command block to CF device
+                           A   683    
+                           A   684    ;	Step 1: check that CF drive is both Ready, Not Busy and CF Ready
+                           A   685    ;	Step 2: write to all CF registers
+                           A   686    
+                           A   687    ;	Enter	HL -> base of Command Block
+                           A   688    
+                           A   689    	.comment	"
+                           A   690    SendCmdBlock:		LD		DE,(CFregister1)	;point to base of CF Command Registers
+                           A   691    			LD		BC,(CFregister7)	;point to status register
+                           A   692    
+                           A   693    $$:			LD		A,(BC)
+                           A   694    			XOR		A,%51	;%50			;toggle RDY, and DSC If BUSY, DWF, CORR, DRQ, CORR, IDX
+                           A   695    			JR		NZ,$B			;wait for CF to indicate it's ready and NOT busy
+                           A   696    
+                           A   697    			LD		BC,7			;7 byte command blocks
+                           A   698    			LDIR
+                           A   699    			RET.L
+                           A   700    	"
+                           A   701    
+                           A   702    
+C0BA5F ED4B D4 B9 C0       A   703    SendCmdBlock:		LD		BC,(CFregister7)	;point to status register
+                           A   704    
+C0BA64 ED78                A   705    $$:			IN		A,(BC)
+                           A   706    
+C0BA66 EE50                A   707    			XOR		A,%50			;toggle RDY, and DSC If BUSY, DWF, CORR, DRQ, CORR, IDX or ERR 
+C0BA68 20 FA               A   708    			JR		NZ,$B			;wait for CF to indicate it's ready and NOT busy
+                           A   709    
+C0BA6A ED5B D1 B9 C0       A   710    			LD		DE,(CFregister1)	;DE -> base of CF commamnd registers
+C0BA6F 01070000            A   711    			LD		BC,7			;7 byte command blocks
+                           A   712    
+C0BA73 F3                  A   713    			DI
+C0BA74 EDB4                A   714    			OTI2R					;interrupts must be disabled here to prevent interference with 
+C0BA76 FB                  A   715    			EI
+                           A   716    
+C0BA77 ED4B D4 B9 C0       A   717    			LD		BC,(CFregister7)	;point to status register
+C0BA7C ED78                A   718    $$:			IN		A,(BC)
+C0BA7E CB7F                A   719    			bit		7,a
+C0BA80 20 FA               A   720    			jr		nz,$B			;wait for Busy to clear
+                           A   721    
+                           A   722    ;	LD	E,A
+                           A   723    ;	LD	BC,(CFregister1)
+                           A   724    ;	IN	A,(BC)
+                           A   725    ;	jr	$
+C0BA82 5BC9                A   726    			RET.L
+                           A   727    
+                           A   728    
+C0BA84 00                  A   729    ReadSectorsCmdBlock:	db		00			;Feature
+C0BA85 04                  A   730    			db		FlashBuffSize /512	;Sector Count
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  15
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+C0BA86 00                  A   731    			db		00			;LBA low byte
+C0BA87 00                  A   732    			db		00			;LBA middle byte
+C0BA88 00                  A   733    			db		00			;LBA high byte
+C0BA89 E0                  A   734    			db		%E0			;permanently select drive and set LBA mode
+C0BA8A 20                  A   735    			db		%20			;Read Sectors Command
+                           A   736    
+C0BA8B 00                  A   737    WriteSectorsCmdBlock:	db		00			;Feature
+C0BA8C 04                  A   738    			db		FlashBuffSize /512	;Sector Count
+C0BA8D 00                  A   739    			db		00			;LBA low byte
+C0BA8E 00                  A   740    			db		00			;LBA middle byte
+C0BA8F 00                  A   741    			db		00			;LBA middle byte
+C0BA90 E0                  A   742    			db		%E0			;permanently select drive and set LBA mode
+C0BA91 30                  A   743    			db		%30			;Write Sectors Command
+                           A   744    
+                           A   745    	comment	"
+                           A   746    
+                           A   747    	unused Compact Flash Commands
+                           A   748    SetFeaturesCmdBlock:	db		05			;Enable Advanced Power Management
+                           A   749    			db		%FE			;maximum performance
+                           A   750    			db		00
+                           A   751    			db		00
+                           A   752    			db		00
+                           A   753    			db		00
+                           A   754    			db		%EF			;Set Features Command
+                           A   755    
+                           A   756    SetIdleCmdblock:	db		00
+                           A   757    			db		06			;Sector Count: 6 = idle time of 30 seconds
+                           A   758    			db		00
+                           A   759    			db		00
+                           A   760    			db		00
+                           A   761    			db		%E0			;permanently select drive and set LBA mode
+                           A   762    			db		%E3			;Set Idle Command
+                           A   763    	
+                           A   764    ReadMultipleCmdBlock:	db		00			;Feature
+                           A   765    			db		04			;Sector Count
+                           A   766    			db		00			;LBA low byte
+                           A   767    			db		00			;LBA middle byte
+                           A   768    			db		00			;LBA high byte
+                           A   769    			db		%E0			;permanently select drive and set LBA mode
+                           A   770    			db		%C4			;Read Multiple Command
+                           A   771    
+                           A   772    WriteMultipleCmdBlock:	db		00			;Feature
+                           A   773    			db		041			;Sector Count
+                           A   774    			db		00			;LBA low byte
+                           A   775    			db		00			;LBA middle byte
+                           A   776    			db		00			;LBA middle byte
+                           A   777    			db		%E0			;permanently select drive and set LBA mode
+                           A   778    			db		%C5			;Write Multiple Ccommand
+                           A   779    
+                           A   780    ;RequestSenseCmdBlock:	db		00
+                           A   781    ;			db		00
+                           A   782    ;			db		00
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  16
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdb.asm
+                           A   783    ;			db		00
+                           A   784    ;			db		%A0			;select drive
+                           A   785    ;			db		03			;Request Sense Command
+                           A   786    
+                           A   787    ;IdentifyDriveCmdBlock:	db		00
+                           A   788    ;			db		00
+                           A   789    ;			db		00
+                           A   790    ;			db		00
+                           A   791    ;			db		00			;select drive
+                           A   792    ;			db		%EC			;Request Sense Command
+                           A   793    
+                           A   794    	
+                           A   795    SetMultipleCmdBlock:	db		00
+                           A   796    			db		04			;specifying to read 4 512 byte sectors at a time
+                           A   797    			db		00
+                           A   798    			db		00
+                           A   799    			db		00
+                           A   800    			db		%E0			;permanently select drive and set LBA mode
+                           A   801    			db		%C6			;Set Multiple Mode command
+                           A   802    	
+                           A   803    	"
+                           A   804    
+                           A   805    	END
+
+
+Errors: 0
+Warnings: 0
+Lines Assembled: 1291

@@ -1,0 +1,54 @@
+Zilog eZ80 Macro Assembler Version 4.3 (19073001)05-Oct-23     15:59:33     page:   1
+
+
+PC     Object              I  Line    Source 
+                           A     1    			.assume		ADL=1
+                           A     2    
+                           A     3    			
+000000 F3                  A     4    			DI
+000001 ED7E                A     5    			RSMIX
+000003 5BC30000 10         A     6    			JP.LIL		100000h
+                           A     7    
+                           A     8    
+                           A     9    			org		000008
+                           A    10    
+000008 18 FE               A    11    			JR		$
+                           A    12    
+                           A    13    
+                           A    14    			org		000010h
+                           A    15    
+000010 18 FE               A    16    			JR		$
+                           A    17    
+                           A    18    
+                           A    19    			org		000018h
+                           A    20    
+000018 18 FE               A    21    			JR		$
+                           A    22    
+                           A    23    
+                           A    24    			org		000020h
+                           A    25    
+000020 18 FE               A    26    			JR		$
+                           A    27    
+                           A    28    
+                           A    29    			org		000028h
+                           A    30    
+000028 18 FE               A    31    			JR		$
+                           A    32    
+                           A    33    
+                           A    34    			org		000030h
+                           A    35    
+000030 18 FE               A    36    			JR		$
+                           A    37    
+                           A    38    
+                           A    39    			org		000038h
+000038 F3                  A    40    			DI
+000039 5BC3 39 00 00       A    41    			JP.LIL		$
+00003E ED7E                A    42    			RSMIX
+                           A    43    
+                           A    44    			
+                           A    45    			
+
+
+Errors: 0
+Warnings: 0
+Lines Assembled: 46

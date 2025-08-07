@@ -1,0 +1,15 @@
+A note about hardware interrupts: eZ80 documentation says that RETI needs to be executed in an interrupt routine to est interrupt flag logic.
+This isn't  true. I changed all RETI instructions to RET instructions and all interrupt functions work exactly the same. UART, GPIO (functioning as an interrupt controller for SCCs), PRT and RTC interrupts.
+
+
+
+disk function calls:
+
+passed parameters in DE, commonly FCB is pushed onto the stack first
+then the fonction call number is pushed onto the stack next
+
+then bit 7 of PD.Name3is tested for live keyboard,call to func11if needed
+
+
+
+the MXDisk Queue is read to obtain control of BNKBDOS

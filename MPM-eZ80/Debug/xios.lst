@@ -1,0 +1,875 @@
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:   1
+
+
+PC     Object              I  Line    Source 
+                           A     1    		title	"XIOS.180 -- banked part of XIOS for MP/M"
+                           A     2    ;
+                           A     6    	list
+                           A     7    
+                           A     8    	define		ROMstart, space = ROM				;place the reset code in ROM @ address 000000h 
+                           A     9    
+                           A    10    	external	Xbdos,ReadyListRoot,RLR_pointer.24, Xdos.ADL
+                           A    11    	external	RESBDOSbase,XDOSbase,BNKXDOSbase,BNKBDOSbase
+                           A    12    	external	LockListBase,TMPbase,Console0_data_base,ListCP,TMPdBase,SystemData
+                           A    13    
+                           A    14    	external	RAMdestination,ROM_System_Bank_Base,ROM_Common_Bank_Base,ROM_System_Bank_Size,ROM_C
+                           A    15    	external	SystemImageLength,BrkPt,XDOSinitialize,DrctJmpTbl,IntrVectorTable
+                           A    16    
+                           A    17    	external	CommonBank
+                           A    18    
+                           A    19    	.comment		"
+                           A    20    
+                           A    21    
+                           A    22    ;	The code in quotes here has been moved to a separate project: ROMbase-eZ80. This way, this proj
+                           A    23    ;	As you see immediately below, project ROMbase-eZ80 put a JP.LIL to OverRestarts which is the ba
+                           A    24    
+                           A    25    ; 	To keep this project from overwriting code in the eZ80 internal flash ROM, several settings in 
+                           A    26    
+                           A    27    ;	Under Addresses, ROM range has to start at 100000.
+                           A    28    ;	Under Debug settings, the Program Start address has to be changed from 0 to 100000 (without a d
+                           A    29    
+                           A    30    ;	The eZ80 internal flash ROM is rated for 10,000 cycles. The external flashROM is rated for 100,
+                           A    31    ;	and no wear at all on the eZ80 internal flash.
+                           A    32    
+                           A    33    
+                           A    34    	;		org		000000
+                           A    35    
+                           A    36    	;		JP.LIL		OverRestart
+                           A    37    
+                           A    38    
+                           A    39    	;		org		000038h
+                           A    40    
+                           A    41    	;		JP.LIL		$		;traps the CPU here on a most likely type of crash
+                           A    42    
+                           A    43    	"
+                           A    44    
+                           A    45    ; 	Startup code
+                           A    46    
+                           A    47    ; 	At reset, this is the first code section that will run after JUMPing here from the eZ80's inter
+                           A    48    ; 	Per CPU specs, both CPU SP registers are reset to 00:0000 which is one past CPU RAM. Both stack
+                           A    49    ;	and the 8K general purpose RAM is also located by reset to FFFE000 - FFFFFF
+                           A    50    
+                           A    51    ;	Initialize eZ80F91 CPU h/w config registers
+                           A    52    
+                           A    53    ;	Works the same in either Z80 or ADL mode. In ADL mode, BC Upper byte is loaded but not used for
+                           A    54    ;	Uses decrement mode since some GPIO load sequences require loading high address registers to lo
+                           A    55    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:   2
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+                           A    56    ;	the code after here depends on code in the eZ80 internal flash ROM jumping to 10 0000h, or usin
+                           A    57    
+                           A    58    
+                           A    59    	section		ROMstart
+                           A    60    
+                           A    61    	.assume		ADL = 1
+                           A    62    
+                           A    63    			org		100000h				;base address of external flash ROM
+                           A    64    
+                           A    65    
+100000 1E08                A    66    			LD		E,8				;number of register blasts in the table
+100002 21 99 00 10         A    67    			LD		HL,CPUinitTable			;& %FFFF
+                           A    68    
+100006 ED07                A    69    $$:			LD		BC,(HL)				;pick up I/O port and the number of bytes for this blast
+100008 2B                  A    70    			DEC		HL				;point to the first byte
+                           A    71    
+100009 ED9B                A    72    			OTDMR
+                           A    73    
+10000B 2B                  A    74    			DEC		HL				;bump the pointer to align with the next I/O & byte count
+10000C 1D                  A    75    			DEC		E
+10000D 20 F7               A    76    			JR		NZ,$B				;loop until blasts (I/O register groups) are done
+                           A    77    
+                           A    78    
+                           A    79    ;	the four external SCC serial ports use memory addressed I/O
+                           A    80    
+10000F 0E04                A    81    			LD		C,4				;number of register blasts in the table
+100011 21 9B 00 10         A    82    			LD		HL,SCCinitTable
+                           A    83    
+100015 ED17                A    84    Register_blast:		LD		DE,(HL)				;read in the 24-bit destination address from the ta
+                           A    85    
+100017 23                  A    86    			INC		HL
+100018 23                  A    87    			INC		HL
+100019 23                  A    88    			INC		HL
+                           A    89    
+10001A 46                  A    90    			LD		B,(HL)				;load B with the byte count
+10001B 23                  A    91    			INC		HL
+                           A    92    
+10001C 7E                  A    93    $$:			LD		A,(HL)				;read in the reigster value form the table
+10001D 12                  A    94    			LD		(DE),A				;write it to the memory-mapped I/O location in memory
+                           A    95    
+10001E 23                  A    96    			INC		HL				;bump the table pointer
+10001F 10 FB               A    97    			DJNZ		$B				;loop till all bytes blasted in this blast string
+                           A    98    
+100021 0D                  A    99    			DEC		C
+100022 20 F1               A   100    			JR		NZ,Register_blast
+                           A   101    
+                           A   102    
+                           A   103    
+                           A   104    ;	Move the System image embedded in ROM to its target location in RAM
+                           A   105    ;	Since vectored interrupts are performed by a bus internal to the CPU regardless of Interrupt Mo
+                           A   106    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:   3
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+100024 21 C9 02 10         A   107    CopyImage:		LD		HL,ROM_System_Bank_Base
+100028 11 00 00 C0         A   108    			LD		DE,RAMdestination			;defined by linker, base of RAM
+10002C 01 2D A6 00         A   109    			LD		BC,ROM_System_Bank_Size		;also calculated by linker
+100030 EDB0                A   110    			LDIR						;move System Bank into place
+                           A   111    
+100032 21 F6 A8 10         A   112    			LD		HL,ROM_Common_Bank_Base
+100036 1100E0C0            A   113    			LD		DE,CommonBase24
+10003A 01 02 15 00         A   114    			LD		BC,ROM_Common_Bank_Size
+10003E EDB0                A   115    			LDIR						;move Common Bank into place
+                           A   116    
+100040 21 07 01 10         A   117    			LD		HL,SystemDataROM
+100044 1100FFC0            A   118    			LD		DE,SystemDataBase
+100048 04                  A   119    			INC		B				;BC= 256
+100049 EDB0                A   120    			LDIR						;move SystemDataPage in ROM into place in top page of Commo
+                           A   121    
+10004B 3E C0               A   122    			LD		A,RAMdestination >> 16		;defined by linker / base of RAM, set Z80 mode RAM,
+10004D ED6D                A   123    			LD		MB,A				;this is the first bank switch
+10004F ED7D                A   124    			STMIX						;enable Mixed Memory Mode
+                           A   125    
+100051 21 00 C0 00         A   126    			LD		HL,IntrVectorTable >> 8
+100055 EDC7                A   127    			LD		I,HL				;interrupt vecotor is in XCIO.ASM, in the System Bank
+                           A   128    
+100057 C3 CA 07 C0         A   129    			JP		XDOSinitialize 			;jump to XDOS.ASM to startup MP/M (exiting flash ROM co
+                           A   130    
+                           A   131    
+                           A   132    
+                           A   133    ;	Internal CPU configuration register loader table. Loads from high address to low because UART r
+                           A   134    
+                           A   135    ;	format of this table is:
+                           A   136    
+                           A   137    ;	outputted bytes (deposit in memory in descending order), I/O address, byte count
+                           A   138    
+                           A   139    ;	the number of I/O register load blasts or streams must be entered above as the E register load 
+                           A   140    
+                           A   141    
+                           A   142    
+                           A   143    
+10005B 0C4BDC02            A   144    			db		%0C,%4B,CLK_PPD2,2		;power save: diable clocks to peripherals not being use
+                           A   145    
+                           A   146    	;		db		00,%20,%10,05,02,01,%14,%20
+                           A   147    	;		db		00,00,00,00,00			;alarms are disabled
+                           A   148    
+                           A   149    		;	db		%A7,%00,00			;TMR2_CTL,TMR_IER, TMR_IIR  ....%A7 RTC source use %97 for 
+10005F 2202                A   150    			dw		546				;
+100061 7302                A   151    			db		TMR2_RR_H,2			;TMR2_RR_L, TMR_RR_H	546 = 60 Hz for system TICK timer; 
+                           A   152    		;	db		%60,RTC_CTRL,1			;RTC_ACTRL RTC_CRTL  			
+                           A   153    		;	db		01,00,00,00,01,RTC_ACTRL,5	;enable seconds alarm, enable BCD mode and 32768 cy
+                           A   154    
+                           A   155    		;	db		%00				;power-on defaults to eZ80 bus mode / set all Chip Selects to e
+                           A   156    		;	db		CS3_BMC,1
+                           A   157    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:   4
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+100063 40BF0000            A   158    			db		%40,%BF,%00,00			;PC_DR, PC_DDR, PC_ALT1, PC_ALT2
+100067 40FF00FF            A   159    			db		%40,%FF,%00,%FF			;PC_DR, PC_DDR, PC_ALT1, PC_ALT2
+10006B 003FC0FF            A   160    			db		%00,%3F,%C0,%FF			;PD_DR, PD_DDR, PD_ALT1, PD_ALT2
+10006F FFFF                A   161    			db		%FF,%FF				;PA_ALT0, PB_ALT0
+100071 A70E                A   162    			db		PB_ALT0,14
+                           A   163    
+100073 044088              A   164    			db		%04,%40,%88  			;CS0_LBR,CS0_UBR,CS0_CTL accessory PCB perpherals -A8 w
+100076 C0C728              A   165    			db		%C0,%C7,%28			;CS1_LBR,CS1_UBR,CS1_CTL
+100079 80BF28              A   166    			db		%80,%BF,%28			;CS2 controls LED matrix display and 512K RAM
+10007C 000000              A   167    			db		%00,%00,%00			;CS3 NEW IO selector
+10007F 80C0                A   168    			db		MBASE_load, SystemRAMbase	;RAM_CTL, RAM_ADDR_U, 8K CPU RAM enabled at C0E000
+100081 B50E                A   169    			db		RAM_ADDR_U,14			;28
+                           A   170    
+100083 0B070303            A   171    			db		%0B,07,03,03			;UART1_IER, UART1_FCTL, UART1_LCTL UART1_MCTL
+100087 D404                A   172    			db		UART1_MCTL,4			;resetting shared register
+                           A   173    
+100089 1B000680            A   174    			db		27,00,06,%80			;UART1_BRG_L, UART1_BRG_H, UART1_FCTL, UART1_LCTL
+10008D D304                A   175    			db		UART1_LCTL,4			;UART1 setting baud rate   use 19,200 for SCC1, h/w flo
+                           A   176    
+10008F 0B070303            A   177    			db		%0B,07,03,03			;UART0_IER, UART0_FCTL, UART0_LCTL  UART0_MCTL
+100093 C404                A   178    			db		UART0_MCTL,4			;resetting shared register
+                           A   179    
+100095 1B000680            A   180    			db		27,00,06,%80			;UART0_BRG_L, UART0_BRG_H, UART0_FCTL, UART0_LCTL
+100099 C304                A   181    CPUinitTable:		db		UART0_LCTL,4			;UART0 setting baud rate: 50,000,000 /16 / 38,4
+                           A   182    									;27 = 115,200 54= 57,600 81= 38,400  163 =19,200  326 (%146) =9
+                           A   183    
+                           A   184    
+                           A   185    
+10009B 024040              A   186    SCCinitTable:		dw24		SCC0_A_Command
+10009E 18                  A   187    			db		2 *12				;12 register loads
+10009F 09C0                A   188    			db		WR9,%C0				;Force Harware Reset, Master Int Enable, Vector Includes St
+1000A1 0444                A   189    			db		WR4,%44				;X16 Clock Mode,1 Stop Bit
+1000A3 05EA                A   190    			db		WR5,%EA				;DTR true, 8 bits per char, Tx Enable, RTS True
+1000A5 0113                A   191    			db		WR1,%13				;Int On All Rx Characters, Tx Enable and Ext Int Enable
+1000A7 0F28                A   192    			db		WR15,%28			;CTS IE, DCD IE, Point to WR7' (next)
+1000A9 0760                A   193    			db		WR7,%60				;WR7': Extended Read Enable (ESCC only; 85C30 is different)
+1000AB 0B50                A   194    			db		WR11,%50			;Rx Clk = BR output  Tx Clk = BR output
+1000AD 0C03                A   195    			db		WR12,03				;14 low byte of baud rate generator, 03 = 115,200 bps using
+1000AF 0D00                A   196    			db		WR13,00				;high byte baud rate generator
+1000B1 0E03                A   197    			db		WR14,03				;BR source is PCLK, BR enable
+1000B3 03C1                A   198    			db		WR3,%C1				;Rx 8 bits, Auto Enables off, Rx enable
+1000B5 0200                A   199    			db		WR2,00				;Interrupt Vector
+                           A   200    
+1000B7 004040              A   201    			dw24		SCC0_B_Command
+1000BA 16                  A   202    			db		2 *11				;11 register loads
+1000BB 0444                A   203    			db		WR4,%44				;X16 Clock Mode,1 Stop Bit
+1000BD 05EA                A   204    			db		WR5,%EA				;DTR true, 8 bits per char, Tx Enable, RTS True
+1000BF 0113                A   205    			db		WR1,%13				;Int On All Rx Characters, Tx Enable and Ext Int Enable
+1000C1 0F28                A   206    			db		WR15,%28			;CTS IE, DCD IE
+1000C3 0760                A   207    			db		WR7,%60				;WR7': Extended Read Enable (ESCC only; 85C30 is different)
+1000C5 0B50                A   208    			db		WR11,%50			;Rx Clk = BR output  Tx Clk = BR output
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:   5
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+1000C7 0C03                A   209    			db		WR12,03				;14 low byte of baud rate generator, 03 = 115,200 bps using
+1000C9 0D00                A   210    			db		WR13,00				;high byte baud rate generator: for 18.4320 mHz
+1000CB 0E03                A   211    			db		WR14,03				;BR source is PCLK, BR enable
+1000CD 03C1                A   212    			db		WR3,%C1				;Rx 8 bits, Auto Enables off, Rx enable
+1000CF 0929                A   213    			db		WR9,%29				;Master Int Enable, No Vector selected (for h/w Int Ack -si
+                           A   214    
+1000D1 026040              A   215    			dw24		SCC1_A_Command
+1000D4 18                  A   216    			db		2 *12				;12 register loads
+1000D5 09C0                A   217    			db		WR9,%C0				;Force Harware Reset, Master Int Enable, Vector Includes St
+1000D7 0444                A   218    			db		WR4,%44				;X16 Clock Mode,1 Stop Bit
+1000D9 05EA                A   219    			db		WR5,%EA				;DTR true, 8 bits per char, Tx Enable, RTS True
+1000DB 0113                A   220    			db		WR1,%13				;Int On All Rx Characters, Tx Enable and Ext Int Enable
+1000DD 0F28                A   221    			db		WR15,%28			;CTS IE, DCD IE, Point to WR7' (next)
+1000DF 0740                A   222    			db		WR7,%40				;WR7': Extended Read Enable Tx FIFO Empty (ESCC only; 85C30
+1000E1 0B50                A   223    			db		WR11,%50			;Rx Clk = BR output  Tx Clk = BR output
+1000E3 0C03                A   224    			db		WR12,03				;14 low byte of baud rate generator, 03 = 115,200 bps using
+1000E5 0D00                A   225    			db		WR13,00				;high byte baud rate generator
+1000E7 0E03                A   226    			db		WR14,03				;BR source is PCLK, BR enable
+1000E9 03C1                A   227    			db		WR3,%C1				;Rx 8 bits, Auto Enables off, Rx enable
+1000EB 0200                A   228    			db		WR2,00				;Interrupt Vector
+                           A   229    
+1000ED 006040              A   230    			dw24		SCC1_B_Command
+1000F0 16                  A   231    			db		2 *11				;11 register loads
+1000F1 0444                A   232    			db		WR4,%44				;X16 Clock Mode,1 Stop Bit
+1000F3 05EA                A   233    			db		WR5,%EA				;DTR true, 8 bits per char, Tx Enable, RTS True
+1000F5 0113                A   234    			db		WR1,%13				;Int On All Rx Characters, Tx Enable and Ext Int Enable
+1000F7 0F28                A   235    			db		WR15,%28			;CTS IE, DCD IE
+1000F9 0760                A   236    			db		WR7,%60				;WR7': Extended Read Enable (ESCC only; 85C30 is different)
+1000FB 0B50                A   237    			db		WR11,%50			;Rx Clk = BR output  Tx Clk = BR output
+1000FD 0C03                A   238    			db		WR12,03				;14 low byte of baud rate generator, 03 = 115,200 bps using
+1000FF 0D00                A   239    			db		WR13,00				;high byte baud rate generator: for 18.4320 mHz
+100101 0E03                A   240    			db		WR14,03				;BR source is PCLK, BR enable
+100103 03C1                A   241    			db		WR3,%C1				;Rx 8 bits, Auto Enables off, Rx enable
+100105 0929                A   242    			db		WR9,%29				;Master Int Enable, No Vector selected (for h/w Int Ack -si
+                           A   243    
+                           A   244    
+                           A   245    
+                           A   246    ;			This is the MP/M System Data Page image to be moved to the top of Z80 16 bit RAM
+                           A   247    
+100107 FF                  A   248    SystemDataROM:		db		high SystemDataPage
+100108 06                  A   249    			db		NumOfConsoles			;number of TMPs
+100109 06                  A   250    			db		6				;breakpoint resart number
+10010A 00                  A   251    			db		False				;add system call user stacks
+10010B FF                  A   252    			db		True				;bank switched
+10010C FF                  A   253    			db		True				;Z80 version
+10010D FF                  A   254    			db		True				;banked switched BDOS
+10010E E0                  A   255    			db		CommonBankHighByte		;XIOS jump table page
+10010F E7                  A   256    			db		high RESBDOSbase		;RESBDOS page
+100110 0000                A   257    			dw		0000				;CP/NET configuration address
+100112 0B                  A   258    			db		high XDOSbase			;XDOS base page
+100113 0B                  A   259    			db		high XDOSbase			;base of RSPs (none supported)
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:   6
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+100114 02                  A   260    			db		high BNKXIOSbase		;base of XIOS in banked memory
+100115 22                  A   261    			db		high BNKBDOSbase
+100116 07                  A   262    			db		NumMemSegs			;maximum memory section number
+100117 00E08000            A   263    			db		00,CommonBankHighByte,%80,00	 ;bit 7 of 80h indicates Bank 0 is allocated
+10011B 00E00001            A   264    			db		00,CommonBankHighByte,00,01
+10011F 00E00002            A   265    			db		00,CommonBankHighByte,00,02
+100123 00E00003            A   266    			db		00,CommonBankHighByte,00,03
+100127 00E00004            A   267    			db		00,CommonBankHighByte,00,04
+10012B 00E00005            A   268    			db		00,CommonBankHighByte,00,05
+10012F 00E00006            A   269    			db		00,CommonBankHighByte,00,06
+100133 00E00007            A   270    			db		00,CommonBankHighByte,00,07
+100137                     A   271    			ds		16				;debugger breakpoint vectors
+100147                     A   272    			ds		16				;reserved
+100157                     A   273    			ds		16				;system call user stacks
+100167 00                  A   274    			db		False				;CP/M compatibility attributes
+100168                     A   275    			ds		23				;reserved
+10017F 2001                A   276    			dw		288				;number of records in file
+100181 3C                  A   277    			db		60				;number of ticks per second
+100182 06                  A   278    			db		SystemDrive			;system drive
+100183 E0                  A   279    			db		CommonBankHighByte		;base address of common bank (high byte)
+100184 00                  A   280    			db		00				;number of RSPs
+100185 BBF0                A   281    			dw		ListCP				;Listcp array address (was filled in at runtime)
+100187 00 00 00 00 00 00   A   282    			blkb		16,00				;submit flag array
+10018D 00 00 00 00 00 00 
+100193 00 00 00 00 
+100197 00 00 00 00 00 00   A   283    			blkb		38,00				;copyright message +2
+10019D 00 00 00 00 00 00 
+1001A3 00 00 00 00 00 00 
+1001A9 00 00 00 00 00 00 
+1001AF 00 00 00 00 00 00 
+1001B5 00 00 00 00 00 00 
+1001BB 00 00 
+1001BD 14024000 15         A   284    			db		20,02,64,00,21			;serial number	20-576-21
+1001C2 10                  A   285    			db		MaxLockedRecords		;maximum locked records per process
+1001C3 80                  A   286    			db		MaxOpenFiles			;maximum open files per process
+1001C4 9000                A   287    			dw		NumOfListItems			;number of list items
+1001C6 E143                A   288    			dw		LockListBase			;not (now) page aligned and in BNKBDOS	
+1001C8 10                  A   289    			db		MaxLockedRecords		;total system locked records per system
+1001C9 80                  A   290    			db		MaxOpenFiles			;total system open files per system
+1001CA FF                  A   291    			db		True				;dayfile logging
+1001CB 06                  A   292    			db		SystemDrive			;temp file drive
+1001CC 01                  A   293    			db		NumOfList			;number of printers
+1001CD                     A   294    			ds		44				;reserved -used as a stack area during initialization
+1001F9 49                  A   295    			db		high BNKXDOSbase
+1001FA F1                  A   296    			db		high TMPdBase
+1001FB 4D                  A   297    			db		high Console0_data_base		;in TMP.asm
+1001FC C4E7                A   298    			dw		Xbdos				;MP/M application system call entry point
+1001FE 53                  A   299    			db		high TMPbase
+1001FF 00                  A   300    			db		00				;number of banked RSPs
+100200 00                  A   301    			db		00				;BRSP base address
+100201 0000                A   302    			dw		0000				;BRSP link
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:   7
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+100203 22E5                A   303    			dw		SystemData			;SYSDAT -in XDOS.180
+100205 0000                A   304    			dw		0000				;RSP link
+                           A   305    	
+                           A   306    
+                           A   307    
+                           A   308    ;	Device-specific intilization complete. -interrupts are enabled later in XDOS.ASM This initializ
+                           A   309    ;	so that XIOS can take care of anything that benefits from being  performed after the OS is laun
+                           A   310    
+                           A   311    	.assume		ADL = 1
+                           A   312    	public		XIOSinit2
+                           A   313    
+                           A   314    
+100207                     A   315    BNKXIOSbase:
+100207 ED3871              A   316    XIOSinit2:		IN0		A,(TMR2_IIR)			;reset the interrupt
+                           A   317    
+10020A 3EA7                A   318    			LD		A,%A7				;%A7 RTC source	;%97 Phi source
+10020C ED396F              A   319    			OUT0		(TMR2_CTL),A
+                           A   320    
+10020F 3E01                A   321    			LD		A,01
+100211 ED3970              A   322    			OUT0		(TMR2_IER),A			;now is a good time to start the timer
+                           A   323    
+                           A   324    
+                           A   325    	comment		"				;uncomment when RTC needs to be set
+                           A   326    			LD		A,21h
+                           A   327    			OUT0		(RTC_CTRL),A			;unlock writing, stop counting
+                           A   328    
+                           A   329    			LD		A,22h
+                           A   330    			OUT0		(RTC_HRS),A
+                           A   331    
+                           A   332    			LD		A,57h
+                           A   333    			OUT0		(RTC_MIN),A
+                           A   334    
+                           A   335    			LD		A,00
+                           A   336    			OUT0		(RTC_SEC),A
+                           A   337    
+                           A   338    			LD		A,02
+                           A   339    			OUT0		(RTC_DOW),A
+                           A   340    
+                           A   341    			LD		A,11h
+                           A   342    			OUT0		(RTC_MON),A
+                           A   343    
+                           A   344    			LD		A,26h
+                           A   345    			OUT0		(RTC_DOM),A
+                           A   346    
+                           A   347    			LD		A,24h
+                           A   348    			OUT0		(RTC_YR),A
+                           A   349    
+                           A   350    			LD		A,20h
+                           A   351    			OUT0		(RTC_CEN),A
+                           A   352    
+                           A   353    			LD		A,00
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:   8
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+                           A   354    			OUT0		(RTC_ASEC),A
+                           A   355    
+                           A   356    			LD		A,60h
+                           A   357    			OUT0		(RTC_CTRL),A			;lockout writing, start counting
+                           A   358    
+                           A   359    	"
+                           A   360    
+                           A   361    
+                           A   362    
+100214 ED38E6              A   363    			IN0		A,(RTC_YR)
+100217 5BCD AB 02 10       A   364    			CALL.IL		BCD_to_binary			;convert A from BCD to binary
+                           A   365    
+10021C 47                  A   366    			LD		B,A
+10021D 5BCD BA 02 10       A   367    			CALL.IL		DivideByFour			;C = # of leap years, B = # of years since 2000
+                           A   368    
+100222 FD21651F 00         A   369    			LD		IY,#(365 *22) +7		;number of days from Jan 1, 1978 thru Dec 31, 1999
+100227 116D0100            A   370    			LD		DE,365
+                           A   371    
+10022B FD19                A   372    $$:			ADD		IY,DE
+10022D 10 FC               A   373    			DJNZ		$B				;add 365 days for each year past 2000
+                           A   374    
+10022F 52FD09              A   375    			ADD.S		IY,BC				;add in 1 day for each leap year
+                           A   376    
+                           A   377    
+100232 ED38E5              A   378    			IN0		A,(RTC_MON)
+100235 5BCD AB 02 10       A   379    			CALL.IL		BCD_to_binary
+                           A   380    
+10023A 47                  A   381    			LD		B,A
+                           A   382    
+10023B 1600                A   383    			LD		D,00
+10023D 21 94 02 10         A   384    			LD		HL,Days_per_month
+                           A   385    
+100241 5E                  A   386    			LD		E,(HL)
+                           A   387    
+100242 FD19                A   388    $$:			ADD		IY,DE
+100244 23                  A   389    			INC		HL
+100245 10 FB               A   390    			DJNZ		$B
+                           A   391    
+100247 ED38E4              A   392    			IN0		A,(RTC_DOM)
+10024A 5BCD AB 02 10       A   393    			CALL.IL		BCD_to_binary
+10024F 5F                  A   394    			LD		E,A
+100250 FD19                A   395    			ADD		IY,DE
+100252 40FD22 22 E5        A   396    			LD.SIS		(SystemData & %FFFF),IY
+                           A   397    
+                           A   398    
+100257 4021 24 E5          A   399    			LD.SIS		HL,SystemData +2 & %FFFF
+                           A   400    
+10025B ED38E2              A   401    			IN0		A,(RTC_HRS)
+10025E 5277                A   402    			LD.S		(HL),A
+                           A   403    
+100260 ED38E1              A   404    			IN0		A,(RTC_MIN)
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:   9
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+100263 5223                A   405    			INC.S		HL
+100265 5277                A   406    			LD.S		(HL),A
+                           A   407    
+100267 ED38E0              A   408    			IN0		A,(RTC_SEC)
+10026A 5223                A   409    			INC.S		HL
+10026C 5277                A   410    			LD.S		(HL),A
+                           A   411    
+                           A   412    
+10026E ED38ED              A   413    			IN0		A,(RTC_CTRL)		;reset any conditions in the RTC like Sleep Mode Recovery R
+                           A   414    
+100271 ED38E0              A   415    			IN0		A,(RTC_SEC)
+                           A   416    
+100274 FE60                A   417    			CP		60h			;check if valid
+100276 5BD4 A8 02 10       A   418    			CALL.IL		NC,ResetSecs
+                           A   419    
+10027B 5BCD A1 02 10       A   420    			CALL.IL		Check60
+                           A   421    
+100280 5BCD A1 02 10       A   422    			CALL.IL		Check60
+                           A   423    
+100285 ED39E8              A   424    			OUT0		(RTC_ASEC),A
+                           A   425    
+100288 3E60                A   426    			LD		A,60h
+10028A ED39ED              A   427    			OUT0		(RTC_CTRL),A
+                           A   428    
+10028D 3E01                A   429    			LD		A,01h
+10028F ED39EC              A   430    			OUT0		(RTC_ACTRL),A		;enable interrupts
+                           A   431    
+100292 5BC9                A   432    			RET.L
+                           A   433    
+100294 001F                A   434    Days_per_month:		db	0,31			;January
+100296 1C                  A   435    			db	28			;February
+100297 1F1E1F1E            A   436    			db	31,30,31,30		;Mar-Jun
+10029B 1F1F1E              A   437    			db	31,31,30		;Jul-Sep
+10029E 1F1E1F              A   438    			db	31,30,31		;Oct-Dec
+                           A   439    
+                           A   440    
+1002A1 C601                A   441    Check60:		ADD		A,1
+1002A3 27                  A   442    			DAA
+                           A   443    
+1002A4 FE60                A   444    			CP		60h
+1002A6 5BD8                A   445    			RET.L		C
+                           A   446    
+                           A   447    
+1002A8 97                  A   448    ResetSecs:		SUB		A
+1002A9 5BC9                A   449    			RET.L
+                           A   450    
+                           A   451    
+                           A   452    ;ClearCarry:		AND		A
+                           A   453    ;			RET
+                           A   454    
+                           A   455    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:  10
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+                           A   456    ;	multiply nibble by 10 and save it
+                           A   457    
+1002AB 47                  A   458    BCD_to_binary:		LD		B,A			;save original BCD value in B
+1002AC E6F0                A   459    			AND		A,%F0			;mask of upper nibble
+1002AE 0F                  A   460    			RRCA					;shift right 1 bit
+1002AF 4F                  A   461    			LD		C,A			;C = upper nibble x 8
+1002B0 0F                  A   462    			RRCA					;shift right 2 more times
+1002B1 0F                  A   463    			RRCA					;A = upper nibble x 2
+1002B2 81                  A   464    			ADD		A,C
+1002B3 4F                  A   465    			LD		C,A			; C = upper nibble x (8+2)
+                           A   466    
+                           A   467    ;	get lower nibble and add it to the binary equivalent of the upper nibble 
+                           A   468    
+1002B4 78                  A   469    			LD		A,B
+1002B5 E60F                A   470    			AND		A,%0F
+1002B7 81                  A   471    			ADD		A,C
+1002B8 5BC9                A   472    			RET.L
+                           A   473    
+                           A   474    
+1002BA 0EFF                A   475    DivideByFour:		LD		C,-1
+                           A   476    
+1002BC 0C                  A   477    $$:			INC		C
+1002BD D604                A   478    			SUB		4
+1002BF 5BC8                A   479    			RET.L		Z			;original number is divisible by 4
+                           A   480    
+1002C1 30 F9               A   481    			JR		NC,$B
+1002C3 5BC9                A   482    			RET.L
+                           A   483    
+1002C5 0E01                A   484    $$:			LD		C,01
+1002C7 5BC9                A   485    			RET.L
+                           A   486    
+                           A   487    
+                           A   488    ;			switching memory banks:
+                           A   489    
+                           A   490    ;	00 thru 07 -all banks that exist	01 thru 07 -are user banks for user applications	00 is t
+                           A   491    
+                           A   492    ;	FF as a bank has a special meaning ... it means the process is "resident"
+                           A   493    ;	.... it exists (code & data) only in Common memory and therefore does not care about which bank
+                           A   494    ;	ADL code doesn't care about banks so as long as a process is written enitely in ADL code, it ca
+                           A   495    
+                           A   496    
+                           A   497    ;	Here is how the eZ80 facilities enable support of MP/M memory bank switching:
+                           A   498    
+                           A   499    ;	8K of CPU RAM can overlay the top 8K of RAM of any 64K memory area. E000 -FFFF specifically.
+                           A   500    
+                           A   501    ;	In the XIOS, a subroutine is provided where CALLer arrives with the bank # in A with 8 legal va
+                           A   502    ;	00 thru 07. A value of FF is to be detected by XDOS (as is currently) which causes it to NOT ma
+                           A   503    
+                           A   504    
+                           A   505    ;	XDOS executes CALL.ILs itself.
+                           A   506    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:  11
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+                           A   507    ;	The ADL-mode instructions will move the provided bank # in A register straight into MBASE.
+                           A   508    
+                           A   509    ;	It will next move the value in A into RAM_ADDR_U so that the CPU RAM that is MP/M's Common memo
+                           A   510    
+                           A   511    ;	it is essential that the code to switch Z80 banks is done here and not in Common Bank
+                           A   512    
+                           A   513    ;	Enter:	A = Bank #		also, must be entered by using CALL.IL
+                           A   514    
+                           A   515    	section		System_Bank
+                           A   516    
+                           A   517    	align		512
+                           A   518    	external	UART0intr,UART1intr,SCC0intr,SCC1intr
+                           A   519    
+C00000                     A   520    IntrVectorTable:	blkl		23
+C0005C 0A01C000            A   521    			dl		Timer2intr
+                           A   522    
+C00060                     A   523    			blkl		27 -24
+                           A   524    
+C0006C 7701C000            A   525    			dl		RTCintr				;C0006C
+C00070 EF04C000            A   526    			dl		UART0intr			;C00070
+C00074 1105C000            A   527    			dl		UART1intr			;C00074
+                           A   528    
+C00078                     A   529    			blkl		32
+                           A   530    
+C000F8 5606C000            A   531    			dl		SCC0intr			;C000F8
+C000FC 8C06C000            A   532    			dl		SCC1intr			;C000FC
+                           A   533    
+                           A   534    ;	XIOS	character I/O entry points
+                           A   535    
+                           A   536    ;	These entry points depend on being entered by Z80 code. These entry points immediately switch t
+                           A   537    ;	so that all the working code can exist outside of precious Common memory.
+                           A   538    
+                           A   539    					;	here we define the base of Common Bank, currently E000
+                           A   540    	external	Bconst,Bconin, Bconout, Blist, Xbdos				;these are in ResBDOS
+                           A   541    	external	ConsoleStatusADL, ConsoleInputADL, ConsoleOutputADL, ConOutStatusADL	;theseare X
+                           A   542    
+                           A   543    	public		DrctJmpTbl, WarmBoot
+                           A   544    
+                           A   545    	segment		CommonBankBase
+                           A   546    
+                           A   547    	;org		%E0000
+                           A   548    
+                           A   549    	.assume		ADL = 0
+                           A   550    
+C0E000                     A   551    DrctJmpTbl:
+C0E000 C3 1E E0            A   552    XiosCommonBase:		JP		WarmBoot & %FFFF
+C0E003 C3 1E E0            A   553    			JP		WarmBoot & %FFFF
+C0E006 C3 25 EB            A   554    			JP		Bconst & %FFFF			;first we must find the device number for these
+C0E009 C3 2B EB            A   555    			JP		Bconin & %FFFF
+C0E00C C3 34 EB            A   556    			JP		Bconout & %FFFF
+C0E00F C3 2F EB            A   557    			JP		Blist & %FFFF
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:  12
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+C0E012 C3 23 E0            A   558    			JP		ConsoleStatus & %FFFF
+C0E015 C3 29 E0            A   559    			JP		ConsoleInput & %FFFF
+C0E018 C3 2F E0            A   560    			JP		ConOutStatus & %FFFF
+C0E01B C3 35 E0            A   561    			JP		ConsoleOutput & %FFFF
+                           A   562    
+                           A   563    
+                           A   564    
+C0E01E 0E00                A   565    WarmBoot:		LD		C,00
+C0E020 C3 C4 E7            A   566    			JP		Xbdos & %FFFF
+                           A   567    
+C0E023                     A   568    ConsoleStatus:
+C0E023 52CD B7 03 C0       A   569    			CALL.IL		ConsoleStatusADL
+C0E028 C9                  A   570    			RET
+                           A   571    
+C0E029                     A   572    ConsoleInput:
+C0E029 52CD CD 03 C0       A   573    			CALL.IL		ConsoleInputADL
+C0E02E C9                  A   574    			RET
+                           A   575    
+C0E02F                     A   576    ConOutStatus:
+C0E02F 52CD 7C 04 C0       A   577    			CALL.IL		ConOutStatusADL
+C0E034 C9                  A   578    ListOutput:		RET
+                           A   579    
+                           A   580    
+C0E035                     A   581    ConsoleOutput:
+C0E035 52CD 96 04 C0       A   582    			CALL.IL		ConsoleOutputADL
+C0E03A C9                  A   583    			RET
+                           A   584    
+                           A   585    	section		System_Bank
+                           A   586    
+                           A   587    	public		SelectMemoryAlt
+                           A   588    
+C00100                     A   589    SelectMemoryAlt:		Switch_Bank
+C00100 F6C0                A+  589    		OR		SystemRAMbase
+C00102 ED6D                A+  589    		LD		MB,A			;2T		;change MBASE to the new bank, but only if in ADL mode
+C00104 ED39B5              A+  589    		OUT0		(RAM_ADDR_U),A		;4T		;MP/M Common bank is moved on top of new MBASE
+                           A+  589    		endmac
+C00107 49C9                A   590    			RET.L						;7T
+                           A   591    
+                           A   592    
+                           A   593    
+                           A   594    
+                           A   595    ;	start or stop the 1/60 second clock when needed by XDOS   -controlled by XDOS code in Common
+                           A   596    
+                           A   597    	public		DelayClockState.24
+                           A   598    
+C00109 00                  A   599    DelayClockState.24:	db	00					;non-zero value initiates Flag Set CALL
+                           A   600    
+                           A   601    	.assume		ADL = 1
+                           A   602    
+                           A   603    	external	DispatchFromInt, ReadyListRootADL, DispStack,XdosIX.ADL, RLR_pointer.24, IntEnableF
+                           A   604    	public		Timer2intr
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:  13
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+                           A   605    
+C0010A F5                  A   606    Timer2intr:		PUSH		AF
+C0010B DDE5                A   607    			PUSH		IX				;both of AF and IX go on SPL
+                           A   608    
+C0010D 40DD2A 27 E5        A   609    			LD.SIS		IX,(ReadyListRoot & %FFFF)	;7
+C00112 DDE5                A   610    			PUSH		IX				;5
+C00114 DD210000 00         A   611    			LD		IX,000000			;5
+C00119 DD39                A   612    			ADD		IX,SP				;2
+C0011B ED6E                A   613    			LD		A,MB				;2
+C0011D DD7702              A   614    			LD		(IX +2),A			;4
+C00120 DDE1                A   615    			POP		IX				;5 30T
+                           A   616    
+C00122 DD0F21              A   617    			LD		(IX +PD_BC_save),BC		;stash BC
+C00125 DD1F24              A   618    			LD		(IX +PD_DE_save),DE		;stash DE
+C00128 DD2F27              A   619    			LD		(IX +PD_HL_save),HL		;stash HL
+C0012B DD3E2D              A   620    			LD		(IX+ PD_IY_save),IY
+                           A   621    
+C0012E E1                  A   622    			POP		HL
+C0012F DD2F2A              A   623    			LD		(IX +PD_IX_save),HL		;stash IX from HL
+                           A   624    
+C00132 E1                  A   625    			POP		HL
+C00133 DD2F1E              A   626    			LD		(IX +PD_AF_save),HL		;stash AF from HL
+                           A   627    
+C00136 BF                  A   628    			CP		A,A
+C00137 ED62                A   629    			SBC		HL,HL
+C00139 5239                A   630    			ADD.S		HL,SP				;ADDing SPS
+C0013B 52DD2F04            A   631    			LD.S		(IX +PD_SPS_save),HL		;16-bit store
+                           A   632    
+C0013F 4031 20 E5          A   633    			LD.SIS		SP,DispStack & %FFFF		;switch SPS to a local stack
+                           A   634    
+                           A   635    
+                           A   636    ;	so far:	all registers including SPS are saved except the alternate register set and IX is alrea
+                           A   637    
+C00143 ED3871              A   638    			IN0		A,(TMR2_IIR)			;reset the interrupt
+                           A   639    
+                           A   640    
+C00146 3A 09 01 C0         A   641    PrepareForExit:		LD		A,(DelayClockState.24)
+C0014A A7                  A   642    			AND		A,A
+C0014B CA D8 18 C0         A   643    			JP		Z,DispatchFromInt		;NZ indicates do a Flag Set
+                           A   644    
+C0014F 32 87 1B C0         A   645    			LD		(IntEnableFlag.24),A
+                           A   646    
+C00153 5F                  A   647    			LD		E,A				;set E for XDOS CALL from DelayClockState
+C00154 0E85                A   648    			LD		C,133				;Flag Set
+C00156 5BCD 6B 14 C0       A   649    			CALL.IL		XdosIX.ADL			;IX ->PD ... returns with IX unchanged
+                           A   650    
+C0015B 97                  A   651    			SUB		A
+C0015C 32 87 1B C0         A   652    			LD		(IntEnableFlag.24),A		;indicate it's safe for XDOS to enable interrupts
+                           A   653    
+                           A   654    
+                           A   655    ;	POP over to the Dispatcher while executing the required RETI.Note interrupts stay disabled
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:  14
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+                           A   656    
+C00160 FD21FCFF FF         A   657    			LD		IY,-4				;point down in stack area where we will plant an address fo
+C00165 FD39                A   658    			ADD		IY,SP
+                           A   659    
+C00167 FD360003            A   660    			LD		(IY +0),03		;tells the CPU this is an ADL stack operation
+                           A   661    
+C0016B 21 D8 18 C0         A   662    			LD		HL,DispatchFromInt
+C0016F FD2F01              A   663    			LD		(IY +1),HL
+                           A   664    
+C00172 FDF9                A   665    			LD		SP,IY
+C00174 5BED4D              A   666    			RETI.L					;finish up in XDOS
+                           A   667    
+                           A   668    
+                           A   669    
+                           A   670    ;	Real Time Clock interrupt		interrupts exactly once per second. updates seconds, minutes, h
+                           A   671    
+                           A   672    	external	Hour, Min, Sec	;bytes 2,3 and 4 of SystemData in XDOS
+                           A   673    	public		RTCintr
+                           A   674    
+C00177 F5                  A   675    RTCintr:		PUSH		AF
+                           A   676    
+C00178 ED38ED              A   677    			IN0		A,(RTC_CTRL)			;clear the interrupt
+C0017B ED38E8              A   678    			IN0		A,(RTC_ASEC)
+                           A   679    
+C0017E C601                A   680    			ADD		A,01
+C00180 27                  A   681    			DAA						;increment alarm second value by one, using BCD arithmetic
+C00181 FE60                A   682    			CP		A,%60				;test to see if alarm was set for second 59
+C00183 20 01               A   683    			JR		NZ,Advance_Second_Alarm
+                           A   684    
+C00185 97                  A   685    			SUB		A,A				;rolling over from 59: set the alarm seconds for 00
+C00186 ED39E8              A   686    Advance_Second_Alarm:	OUT0		(RTC_ASEC),A			;update the Second Alarm to one second 
+                           A   687    
+C00189 ED38E0              A   688    			IN0		A,(RTC_SEC)			;once every second, update Seconds in XDOS and see if the m
+C0018C 4032 26 E5          A   689    			LD.SIS		(Sec & %FFFF),A
+                           A   690    
+C00190 A7                  A   691    			AND		A,A
+C00191 20 1F               A   692    			JR		NZ,RTC_int_exit
+                           A   693    
+C00193 ED38E1              A   694    			IN0		A,(RTC_MIN)			;once every minute, update Minutes in XDOS and see if we ne
+C00196 4032 25 E5          A   695    			LD.SIS		(Min & %FFFF),A
+                           A   696    
+C0019A A7                  A   697    			AND		A,A
+C0019B 20 15               A   698    			JR		NZ,RTC_int_exit
+                           A   699    
+C0019D ED38E2              A   700    			IN0		A,(RTC_HRS)			;once every hour, update Hours in XDOS and see if it is mid
+C001A0 4032 24 E5          A   701    			LD.SIS		(Hour & %FFFF),A
+                           A   702    
+C001A4 A7                  A   703    			AND		A,A
+C001A5 20 0B               A   704    			JR		NZ,RTC_int_exit
+                           A   705    
+C001A7 E5                  A   706    			PUSH		HL				;at midnight, advance the number of days since Jan 1, 1978
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:  15
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+                           A   707    
+C001A8 402A 22 E5          A   708    			LD.SIS		HL,(SystemData & %FFFF)
+C001AC 23                  A   709    			INC		HL
+C001AD 4022 22 E5          A   710    			LD.SIS		(SystemData & %FFFF),HL		;rollover the day
+                           A   711    
+C001B1 E1                  A   712    			POP		HL
+                           A   713    
+C001B2 F1                  A   714    RTC_int_exit:		POP		AF
+C001B3 FB                  A   715    			EI
+C001B4 5BED4D              A   716    			RETI.L
+                           A   717    
+                           A   718    
+                           A   719    
+                           A   720    ;	LED matrix display routine
+                           A   721    
+                           A   722    ;	The 5X7 LED matrix display is located on the Zilog eZ80 host PCB. It runs as its process with a
+                           A   723    ;	It consumes very few CPU cycles since it is "suspended" from the CPU resource nearly 100%% of t
+                           A   724    ;	7 bit refresh register and writes it out to the LED matrix port. Makes for a randomized, but pe
+                           A   725    
+                           A   726     
+                           A   727       	segment		System_Bank
+                           A   728    
+                           A   729    ;
+                           A   730    
+                           A   731    ;this the process that lights up th 5x7 LED matrix on the host development board
+                           A   732    
+                           A   733    	.assume		ADL = 1
+                           A   734    
+C001B7 ED5F                A   735    LEDdsplyEntry:		LD		A,R
+C001B9 32010080            A   736    			LD		(800001h),A
+C001BD 2F                  A   737    			CPL
+C001BE CBFF                A   738    			SET		7,A			;keeps EM_0 from contention with Compact Flash
+C001C0 32000080            A   739    			LD		(800000h),A
+                           A   740    
+C001C4 110C0000            A   741    			LD		DE,12
+C001C8 0E8D                A   742    			LD		C,141
+C001CA 5BCD 66 14 C0       A   743    			CALL.IL		Xdos.ADL		;delay exactly 200ms -runs only 5 times per second
+                           A   744    
+C001CF 18 E6               A   745    			JR		LEDdsplyEntry
+                           A   746    
+C001D1                     A   747    			ds		60
+C0020D B701                A   748    LEDdsply_SPS_top:	dw		LEDdsplyEntry
+                           A   749    
+C0020F                     A   750    			ds		90			;SPL stack area
+C00269 03                  A   751    LEDdsply_SPL_top:	db		03			;at process life creation, 02 for Z80 mode, 03 for ADL
+C0026A B701C0              A   752    			dw24		LEDdsplyEntry		;SPL and Entry address: use dw for Z80 mode, dw24 for A
+                           A   753    
+                           A   754    
+                           A   755    
+                           A   756    	segment		Common_Bank
+                           A   757    	public		LEDdsplyPD
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      10-Dec-24     16:09:03     page:  16
+
+                                              XIOS.180 -- banked part of XIOS for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SA087F~1\MPM-eZ80\xios.asm
+                           A   758    
+C0E000 0000                A   759    LEDdsplyPD:		dw		0000			;PD link
+C0E002 09                  A   760    			db		09			;process status
+C0E003 1E                  A   761    			db		30			;process priority
+C0E004 0D02                A   762    			dw		LEDdsply_SPS_top
+C0E006 4C454464 73706C79   A   763    			db		'LEDdsply'
+C0E00E 00                  A   764    			db		00			;Console attached to this process
+C0E00F 00                  A   765    			db		00			;Bank
+C0E010                     A   766    			ds		2			;Delay Parameter
+C0E012                     A   767    			ds		2			;Thread
+C0E014 0200                A   768    			dw		2			;DMA address
+C0E016 00                  A   769    			db		00			;drive/user
+C0E017                     A   770    			ds		2			;DCNT
+C0E019                     A   771    			ds		1			;SEARCHL
+C0E01A                     A   772    			ds		2			;SEARCHa
+C0E01C                     A   773    			ds		2			;PD extent
+C0E01E                     A   774    			ds		12			;registers AF,BC and DE		
+C0E02A 00E0C0              A   775    			dw24		LEDdsplyPD		;at birth, IX points to this PD for convenience
+C0E02D                     A   776    			ds		3			;IY
+C0E030                     A   777    			ds		2			;not currently used
+C0E032                     A   778    			ds		2			;PD extension
+C0E034 6902C0              A   779    			dw24		LEDdsply_SPL_top	;SPL
+C0E037                     A   780    			ds		4 * 3			;AF' BC' DE' HL'
+                           A   781    
+                           A   782    
+
+
+Errors: 0
+Warnings: 0
+Lines Assembled: 1663

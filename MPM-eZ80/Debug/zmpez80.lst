@@ -1,0 +1,689 @@
+Zilog eZ80 Macro Assembler Version 4.2 (11121401) RELISTED                                      22-Aug-13     12:20:44     page:   1
+
+
+PC     Object              I  Line    Source 
+                           A     1    ;-----------------------------------------------------------------------------
+                           A     2    ;
+                           A     3    ;	Sample Overlay for ZMP (Z-Modem Program)
+                           A     4    ;
+                           A     5    ;	Name	ZMO-BLNK.Z80
+                           A     6    ;
+                           A     7    ;	Dated Sep 14, 1988
+                           A     8    ;
+                           A     9    ;	Written by -
+                           A    10    ;	  Ron Murray, c/o Z-Node 62, 061-9-450-0200, Perth, Western Australia.
+                           A    11    ;
+                           A    12    ;	Modified to ZMP v1.2 standard rjm 15/9/88
+                           A    13    ;	Modified to ZMP v1.3 standard rjm 11/10/88
+                           A    14    ;	Modified to ZMP v1.4 standard rjm 20/11/88
+                           A    15    ;	Modified to ZMP v1.5 standard rjm 25/3/89
+                           A    16    ;
+                           A    17    ;
+                           A    18    ;-----------------------------------------------------------------------------
+                           A    19    ;
+                           A    20    ;
+                           A    21    ;	System-dependent code overlay for ZMODEM
+                           A    22    ;
+                           A    23    ;
+                           A    24    ;
+                           A    25    ;    Insert your own code as necessary in this file. Code contained herein
+                           A    26    ; has been written in Z80 code for use with M80 or SLR. Assemble as follows:
+                           A    27    ;
+                           A    28    ;	SLR ZMO-xx01/h
+                           A    29    ;	MLOAD ZMP.COM=ZMODEM.COM,ZMO-xx01.HEX
+                           A    30    ; or
+                           A    31    ;	M80 =ZMO-xx01.Z80
+                           A    32    ;	RELHEX ZMO-xx01
+                           A    33    ;	MLOAD ZMP.COM=ZMODEM.COM,ZMO-xx01.HEX
+                           A    34    ;
+                           A    35    ;
+                           A    36    ;       (Don't use L80 without changing the source for assembly as a
+                           A    37    ;         cseg file.)
+                           A    38    ;
+                           A    39    ;-----------------------------------------------------------------------------
+                           A    40    ;
+                           A    41    ;
+                           A    42    ; Notes on modifying this file:
+                           A    43    ;
+                           A    44    ;    C requires that functions do not change either index register (IX or IY).
+                           A    45    ; If your overlay requires either of these to be changed, ensure they are
+                           A    46    ; restored to the original values on return.
+                           A    47    ;    Since collecting parameters from C functions can be tricky, only change
+                           A    48    ; the parts marked 'Insert your own code here'. Do NOT modify the jump
+                           A    49    ; table at the start. Do NOT modify the entry/exit sections of each
+                           A    50    ; function. Do NOT pass 'GO'. Do NOT collect $200.
+                           A    51    ;    Apart from defining modem functions, this file also defines terminal
+                           A    52    ; characteristics. Examples provided are for ADM-3A (with a few of my own
+Zilog eZ80 Macro Assembler Version 4.2 (11121401) RELISTED                                      22-Aug-13     12:20:44     page:   2
+
+
+PC     Object              I  Line    Source D:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SAMPLE~1\MPM-eZ80\zmpez80.asm
+                           A    53    ; additions). Modify to suit your own terminal. An inline print routine
+                           A    54    ; is provided for printing strings in the usual way: usage is
+                           A    55    ;
+                           A    56    ;	call	print
+                           A    57    ;	db	'required string',0
+                           A    58    ;
+                           A    59    ;-----------------------------------------------------------------------------
+                           A    60    ;
+                           A    61    ;
+                           A    62    ;    Don't forget to set your clock speed at the clkspd variable.
+                           A    63    ;
+                           A    64    ;
+                           A    65    ;    If you find your overlay exceeds the maximum size (currently 0400h),
+                           A    66    ; you will have to contact me for another version. If too many people need 
+                           A    67    ; to do it, we haven't allowed enough room.
+                           A    68    ;
+                           A    69    ; Ron Murray 15/8/88
+                           A    70    ;
+                           A    71    ;
+                           A    72    ;
+                           A    73    ;---------------------------------------------------------------------------
+       00000000            A    74    False			equ	0
+       FFFFFFFF            A    75    True			equ	~ False
+                           A    76    
+                           A    77    ;------------------------------------------------------------------------------
+                           A    78    
+                           A    79    ; User-set variables: 
+                           A    80    
+       0000000C            A    81    clkspd	equ	12		; Processor clock speed in MHz
+       00000000            A    82    debug	equ	False		; to allow debugging of overlay with Z8E etc.
+                           A    83    
+                           A    84    ;Set the following two equates to the drive and user area which will contain
+                           A    85    ;   ZMP's .OVR files, .CFG file, .FON file and .HLP file. Set both to zero
+                           A    86    ;   (null) to locate them on the drive from which ZMP was invoked.
+                           A    87    
+       00000041            A    88    overdrive	equ	'A'	; Drive to find overlay files on ('A'-'P')
+       00000000            A    89    overuser	equ	0	; User area to find files
+                           A    90    
+                           A    91    ;------------------------------------------------------------------------------
+                           A    92    
+                           A    93    
+                           A    94    ; NOT user-set variables
+                           A    95    
+       00C10145            A    96    userdef	equ	%C10145	;0145h		; origin of this overlay
+                           A    97    				; This address should not change with
+                           A    98    				; subsequent revisions.
+       0000003C            A    99    mspeed	equ	03ch		; location of current baud rate. 
+       00000400            A   100    ovsize	equ	0400h		; max size of this overlay
+                           A   101    
+                           A   102    
+                           A   103    	 if	debug
+                           A   104    	org	100h		; so you can debug it with cebug, zsid, etc
+Zilog eZ80 Macro Assembler Version 4.2 (11121401) RELISTED                                      22-Aug-13     12:20:44     page:   3
+
+
+PC     Object              I  Line    Source D:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SAMPLE~1\MPM-eZ80\zmpez80.asm
+                           A   105    	 else
+C10145                     A   106    	org	userdef
+                           A   107    	 endif
+                           A   108    
+                           A   109    
+       0000001B            A   110    esc	equ	1bh
+       00000011            A   111    ctrlq	equ	11h
+       0000000D            A   112    cr	equ	0dh
+       0000000A            A   113    lf	equ	0ah
+       00000005            A   114    bdos	equ	5
+                           A   115    
+                           A   116    
+       00C10145            A   117    codebgn	equ	$
+                           A   118    	.assume		ADL = 0
+                           A   119    ;Jump table for the overlay: do NOT change this
+C10145                     A   120    jump_tab:
+C10145 C3 AB 01            A   121    	jp	scrnpr & %FFFF		; screen print
+C10148 C3 B1 02            A   122    	jp	mrd & %FFFF		; modem read with timeout
+C1014B C3 D0 01            A   123    	jp	mchin & %FFFF		; get a character from modem
+C1014E C3 E4 01            A   124    	jp	mchout & %FFFF		; send a character to the modem
+C10151 C3 F8 01            A   125    	jp	mordy & %FFFF		; test for tx buffer empty
+C10154 C3 0F 02            A   126    	jp	mirdy & %FFFF		; test for character received
+C10157 C3 26 02            A   127    	jp	sndbrk & %FFFF		; send break
+C1015A C3 5C 02            A   128    	jp	cursadd & %FFFF		; cursor addressing
+C1015D C3 88 02            A   129    	jp	cls & %FFFF		; clear screen
+C10160 C3 8E 02            A   130    	jp	invon & %FFFF		; inverse video on
+C10163 C3 95 02            A   131    	jp	invoff & %FFFF		; inverse video off
+C10166 C3 9C 02            A   132    	jp	hide & %FFFF		; hide cursor
+C10169 C3 A4 02            A   133    	jp	show & %FFFF		; show cursor
+C1016C C3 AC 02            A   134    	jp	savecu & %FFFF		; save cursor position
+C1016F C3 AD 02            A   135    	jp	rescu & %FFFF		; restore cursor position
+C10172 C3 AE 02            A   136    	jp	mint & %FFFF		; service modem interrupt
+C10175 C3 AF 02            A   137    	jp	invec & %FFFF		; initialise interrupt vectors
+C10178 C3 B0 02            A   138    	jp	dinvec & %FFFF		; de-initialise interrupt vectors
+C1017B C3 27 02            A   139    	jp	mdmerr & %FFFF		; test uart flags for error
+C1017E C3 2D 02            A   140    	jp	dtron & %FFFF		; turn DTR on
+C10181 C3 2E 02            A   141    	jp	dtroff & %FFFF		; turn DTR OFF
+C10184 C3 2F 02            A   142    	jp	init & %FFFF		; initialise uart
+C10187 C3 ED 02            A   143    	jp	wait & %FFFF		; wait seconds
+C1018A C3 F6 02            A   144    	jp	mswait & %FFFF		; wait milliseconds
+C1018D C3 CE 01            A   145    	jp	userin & %FFFF		; user-defined entry routine
+C10190 C3 CF 01            A   146    	jp	userout & %FFFF		; user-defined exit routine
+C10193 C3 06 03            A   147    	jp	getvars & %FFFF		; get system variables
+C10196 C3 5A 02            A   148    	jp	setport & %FFFF		; set port (0 or 1)
+                           A   149    
+                           A   150    ; Spare jumps for compatibility with future versions
+C10199 C3 CD 01            A   151    	jp	spare & %FFFF		; spare for later use
+C1019C C3 CD 01            A   152    	jp	spare & %FFFF		; spare for later use
+C1019F C3 CD 01            A   153    	jp	spare & %FFFF		; spare for later use
+C101A2 C3 CD 01            A   154    	jp	spare & %FFFF		; spare for later use
+C101A5 C3 CD 01            A   155    	jp	spare & %FFFF		; spare for later use
+C101A8 C3 CD 01            A   156    	jp	spare & %FFFF		; spare for later use
+Zilog eZ80 Macro Assembler Version 4.2 (11121401) RELISTED                                      22-Aug-13     12:20:44     page:   4
+
+
+PC     Object              I  Line    Source D:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SAMPLE~1\MPM-eZ80\zmpez80.asm
+                           A   157    
+                           A   158    ;
+                           A   159    ; Main code starts here
+                           A   160    ;
+                           A   161    ;Screen print function
+C101AB                     A   162    scrnpr:
+                           A   163    				; <== Insert your own code here
+C101AB CD CB 02            A   164    	call	print & %FFFF
+C101AE 54686973 2066756E   A   165    	db	'This function not supported.',cr,lf,0
+C101B6 6374696F 6E206E6F 
+C101BE 74207375 70706F72 
+C101C6 7465642E 0D0A00 
+                           A   166    				; <== End of your own code
+C101CD                     A   167    spare:
+C101CD C9                  A   168    	ret
+                           A   169    
+                           A   170    ; User-defined entry routine: leave empty if not needed
+C101CE                     A   171    userin:
+C101CE C9                  A   172    	ret
+                           A   173    
+                           A   174    ; User-defined exit routine: leave empty if not needed
+C101CF                     A   175    userout:
+C101CF C9                  A   176    	ret
+                           A   177    
+                           A   178    
+                           A   179    ;Get a character from the modem: return in HL
+C101D0                     A   180    mchin:
+C101D0 C5                  A   181    	push	bc
+                           A   182    				; <== Insert your own code here
+C101D1 DDE5                A   183    	PUSH	IX
+C101D3 FDE5                A   184    	PUSH	IY
+C101D5 1601                A   185    	LD	D,1
+C101D7 CD15E0              A   186    	CALL	0E015h & %FFFF
+                           A   187    
+C101DA FDE1                A   188    	POP	IY
+C101DC DDE1                A   189    	POP	IX
+                           A   190    				; <== End of your own code
+                           A   191    
+C101DE 6F                  A   192    	ld	l,a		; put in HL
+C101DF 2600                A   193    	ld	h,0
+C101E1 B7                  A   194    	or	a		; set/clear Z
+C101E2 C1                  A   195    	pop	bc
+C101E3 C9                  A   196    	ret
+                           A   197    
+                           A   198    ;Send a character to the modem
+C101E4                     A   199    mchout:
+C101E4 210200              A   200    	ld	hl,2		; get the character
+C101E7 39                  A   201    	add	hl,sp
+C101E8 7E                  A   202    	ld	a,(hl)
+                           A   203    				; <== Insert your own code here
+C101E9 DDE5                A   204    	PUSH	IX
+C101EB FDE5                A   205    	PUSH	IY
+Zilog eZ80 Macro Assembler Version 4.2 (11121401) RELISTED                                      22-Aug-13     12:20:44     page:   5
+
+
+PC     Object              I  Line    Source D:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SAMPLE~1\MPM-eZ80\zmpez80.asm
+C101ED 4F                  A   206    	LD	C,A
+C101EE 1601                A   207    	LD	D,1
+C101F0 CD1BE0              A   208    	CALL	0E01Bh & %FFFF
+                           A   209    
+C101F3 FDE1                A   210    	POP	IY
+C101F5 DDE1                A   211    	POP	IX
+                           A   212    				; <== End of your own code
+C101F7 C9                  A   213    	ret			; done
+                           A   214    
+                           A   215    ;Test for output ready: return TRUE (1) in HL if ok
+C101F8                     A   216    mordy:
+                           A   217    				; <== Insert your own code here
+                           A   218    
+C101F8 DDE5                A   219    	PUSH	IX
+C101FA FDE5                A   220    	PUSH	IY
+C101FC 1601                A   221    	LD	D,1
+C101FE CD18E0              A   222    	CALL	0E018h & %FFFF
+                           A   223    
+C10201 FDE1                A   224    	POP	IY
+C10203 DDE1                A   225    	POP	IX
+                           A   226    
+C10205 67                  A   227    	LD	H,A
+C10206 6F                  A   228    	LD	L,A
+C10207 A7                  A   229    	AND	A
+C10208 C8                  A   230    	RET	Z
+                           A   231    
+C10209 210100              A   232    	LD	HL,1
+                           A   233    
+                           A   234    				; <== End of your own code
+                           A   235    
+C1020C 7D                  A   236    	ld	a,l		; set/clear Z
+C1020D B7                  A   237    	or	a
+C1020E C9                  A   238    	ret
+                           A   239    
+                           A   240    ;Test for character at modem: return TRUE (1) in HL if so
+C1020F                     A   241    mirdy:
+                           A   242    				; <== Insert your own code here
+C1020F DDE5                A   243    	PUSH	IX
+C10211 FDE5                A   244    	PUSH	IY
+C10213 1601                A   245    	LD	D,1
+C10215 CD12E0              A   246    	CALL	0E012h & %FFFF
+                           A   247    
+C10218 FDE1                A   248    	POP	IY
+C1021A DDE1                A   249    	POP	IX
+                           A   250    
+C1021C 67                  A   251    	LD	H,A
+C1021D 6F                  A   252    	LD	L,A
+C1021E A7                  A   253    	AND	A
+C1021F C8                  A   254    	RET	Z
+                           A   255    
+C10220 210100              A   256    	LD	HL,1	
+                           A   257    
+Zilog eZ80 Macro Assembler Version 4.2 (11121401) RELISTED                                      22-Aug-13     12:20:44     page:   6
+
+
+PC     Object              I  Line    Source D:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SAMPLE~1\MPM-eZ80\zmpez80.asm
+                           A   258    				; <== End of your own code
+C10223 7D                  A   259    	ld	a,l		; set/clear Z
+C10224 B7                  A   260    	or	a
+C10225 C9                  A   261    	ret
+                           A   262    
+                           A   263    ;Send a break to the modem: leave empty if your system can't do it
+C10226                     A   264    sndbrk:
+                           A   265    				; <== Insert your own code here
+                           A   266    
+                           A   267    ;	ld	hl,300		; wait 300 mS
+                           A   268    ;	call	waithlms
+                           A   269    
+                           A   270    				; <== End of your own code
+C10226 C9                  A   271    	ret
+                           A   272    ;
+                           A   273    ;Test UART flags for error: return TRUE (1) in HL if error.
+C10227                     A   274    mdmerr:
+                           A   275    				; <== Insert your own code here
+                           A   276    
+                           A   277    
+C10227 210000              A   278    	LD	HL,0000
+                           A   279    				; <== End of your own code
+C1022A 7D                  A   280    	ld	a,l		; set/clear Z
+C1022B B7                  A   281    	or	a
+C1022C C9                  A   282    	ret
+                           A   283    
+                           A   284    
+                           A   285    
+                           A   286    ;Turn DTR ON
+C1022D                     A   287    dtron:
+                           A   288    				; <== Insert your own code here
+                           A   289    
+                           A   290    				; <== End of your own code
+C1022D C9                  A   291    	ret
+                           A   292    
+                           A   293    
+                           A   294    
+                           A   295    ;Turn DTR OFF
+C1022E                     A   296    dtroff:
+                           A   297    				; <== Insert your own code here
+                           A   298    
+                           A   299    
+                           A   300    				; <== End of your own code
+C1022E C9                  A   301    	ret
+                           A   302    
+                           A   303    
+                           A   304    
+                           A   305    ;Initialise the uart
+                           A   306    
+C1022F                     A   307    init:
+                           A   308    
+C1022F 210200              A   309    	ld	hl,2		; get parameters
+Zilog eZ80 Macro Assembler Version 4.2 (11121401) RELISTED                                      22-Aug-13     12:20:44     page:   7
+
+
+PC     Object              I  Line    Source D:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SAMPLE~1\MPM-eZ80\zmpez80.asm
+C10232 39                  A   310    	add	hl,sp
+C10233 EB                  A   311    	ex	de,hl
+C10234 CD FF 02            A   312    	call	getparm & %FFFF		; in HL
+C10237 22 58 02            A   313    	ld	(brate & %FFFF),hl	; baud rate
+C1023A CD FF 02            A   314    	call	getparm & %FFFF
+C1023D 22 54 02            A   315    	ld	(parity & %FFFF),hl	; parity
+C10240 CD FF 02            A   316    	call	getparm & %FFFF
+C10243 22 56 02            A   317    	ld	(data1 & %FFFF),hl	; data1 bits (BINARY 7 or 8)
+C10246 CD FF 02            A   318    	call	getparm & %FFFF
+C10249 22 52 02            A   319    	ld	(stop & %FFFF),hl	; stop bits (BINARY 1 or 2)
+                           A   320    
+                           A   321    
+                           A   322    				; <== Insert your own code here
+C1024C 3E0A                A   323    	LD	A,10
+                           A   324    				; using values below
+C1024E 323C00              A   325    	ld	(mspeed & %FFFF),a	; don't forget to load mspeed with the
+                           A   326    				; current brate value if the new rate is
+                           A   327    				; valid. See table of values below.
+                           A   328    				; <== End of your own code
+C10251 C9                  A   329    	ret
+                           A   330    ;--------------------------------------------------------------------------
+                           A   331    
+C10252 0100                A   332    stop:	dw	1		; stop bits
+C10254 4E00                A   333    parity:	dw	'N'		; parity
+C10256 0800                A   334    data1:	dw	8		; data1 bits
+C10258 0A00                A   335    brate:	dw	10		; baud rate:
+                           A   336    
+                           A   337    ;--------------------------------------------------------------------------
+                           A   338    ;Values of brate for each baud rate
+                           A   339    ;
+                           A   340    ; baud rate    brate
+                           A   341    ;
+                           A   342    ;   110		 0
+                           A   343    ;   300		 1
+                           A   344    ;   450		 2
+                           A   345    ;   600		 3
+                           A   346    ;   710		 4
+                           A   347    ;  1200		 5
+                           A   348    ;  2400		 6
+                           A   349    ;  4800		 7
+                           A   350    ;  9600		 8
+                           A   351    ; 19200		 9
+                           A   352    ; 38400		10
+                           A   353    ; 57600         11
+                           A   354    ; 76800         12
+                           A   355    
+                           A   356    ;
+                           A   357    ; Set the port. ZMP supplies either 0 or 1 as a parameter. You're on your
+                           A   358    ; own here -- your system is bound to be different from any other! You may
+                           A   359    ; implement a software switch on all the modem-dependent routines, or perhaps
+                           A   360    ; you can have one or two centralised routines for accessing the UARTs and
+                           A   361    ; modify the code from this routine to select one or the other. (Who said
+Zilog eZ80 Macro Assembler Version 4.2 (11121401) RELISTED                                      22-Aug-13     12:20:44     page:   8
+
+
+PC     Object              I  Line    Source D:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SAMPLE~1\MPM-eZ80\zmpez80.asm
+                           A   362    ; there was anything wrong with self-modifying code?). If you have only one
+                           A   363    ; UART port, or if you don't want to go through all the hassles, just have
+                           A   364    ; this routine returning with no changes made. Note that ZMP calls this
+                           A   365    ; routine with both values for the port on initialisation.
+                           A   366    ;
+C1025A                     A   367    setport:
+                           A   368    ;	ld	hl,2		; get port number
+                           A   369    ;	add	hl,sp
+                           A   370    ;	ex	de,hl
+                           A   371    ;	call	getparm		; in HL (values are 0 and 1)
+                           A   372    
+                           A   373    				; <== Insert your own code here
+                           A   374    
+                           A   375    				; <== End of your own code
+C1025A C9                  A   376    	ret
+                           A   377    
+C1025B                     A   378    port:	ds	1
+                           A   379    
+                           A   380    
+                           A   381    ;****************************************************************************
+                           A   382    ;Video terminal sequences: these are for ADM-3A: Modify as you wish
+                           A   383    ;Cursor addressing: 
+C1025C                     A   384    cursadd:
+C1025C 210200              A   385    	ld	hl,2		; get parameters
+C1025F 39                  A   386    	add	hl,sp
+C10260 EB                  A   387    	ex	de,hl
+C10261 CD FF 02            A   388    	call	getparm & %FFFF		; in HL
+C10264 22 84 02            A   389    	ld	(row & %FFFF),hl	; row
+C10267 CD FF 02            A   390    	call	getparm & %FFFF
+C1026A 22 86 02            A   391    	ld	(col & %FFFF),hl	; column
+                           A   392    				; <== Insert your own code here
+                           A   393    				; using values in row and col
+C1026D CD CB 02            A   394    	call	print & %FFFF
+C10270 1B3D00              A   395    	db	esc,'=',0	; ADM-3A leadin
+C10273 3A 84 02            A   396    	ld	a,(row & %FFFF)		; row first
+C10276 C620                A   397    	add	a,' '		; add offset
+C10278 CD D8 02            A   398    	call	cout & %FFFF
+C1027B 3A 86 02            A   399    	ld	a,(col & %FFFF)		; sane for column
+C1027E C620                A   400    	add	a,' '
+C10280 CD D8 02            A   401    	call	cout & %FFFF
+                           A   402    				; <== end of your own code
+C10283 C9                  A   403    	ret
+                           A   404    
+C10284                     A   405    row:	ds	2		; row
+C10286                     A   406    col:	ds	2		; column
+                           A   407    
+                           A   408    
+                           A   409    ;Clear screen:
+C10288                     A   410    cls:
+C10288 CD CB 02            A   411    	call	print & %FFFF
+C1028B 1A00                A   412    	db	1ah,0
+C1028D C9                  A   413    	ret
+Zilog eZ80 Macro Assembler Version 4.2 (11121401) RELISTED                                      22-Aug-13     12:20:44     page:   9
+
+
+PC     Object              I  Line    Source D:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SAMPLE~1\MPM-eZ80\zmpez80.asm
+                           A   414    
+                           A   415    ;Inverse video on:
+C1028E                     A   416    invon:
+C1028E CD CB 02            A   417    	call	print & %FFFF
+C10291 1B6A00              A   418    	db	esc,'j',0
+C10294 C9                  A   419    	ret
+                           A   420    
+                           A   421    ;Inverse video off:
+C10295                     A   422    invoff:
+C10295 CD CB 02            A   423    	call	print & %FFFF
+C10298 1B6B00              A   424    	db	esc,'k',0
+C1029B C9                  A   425    	ret
+                           A   426    
+                           A   427    ;Turn off cursor:
+C1029C                     A   428    hide:
+C1029C CD CB 02            A   429    	call	print & %FFFF
+C1029F 1B273000            A   430    	db	esc,"'0",0
+C102A3 C9                  A   431    	ret
+                           A   432    
+                           A   433    ;Turn on cursor:
+C102A4                     A   434    show:
+C102A4 CD CB 02            A   435    	call	print & %FFFF
+C102A7 1B273100            A   436    	db	esc,"'1",0
+C102AB C9                  A   437    	ret
+                           A   438    
+                           A   439    ;Save cursor position:
+C102AC                     A   440    savecu:
+C102AC C9                  A   441    	ret
+                           A   442    
+                           A   443    ;Restore cursor position:
+C102AD                     A   444    rescu:
+C102AD C9                  A   445    	ret
+                           A   446    
+                           A   447    ;****************************************************************************
+                           A   448    
+                           A   449    ;Service modem interrupt:
+C102AE                     A   450    mint:
+C102AE C9                  A   451    	ret			; my system doesn't need this
+                           A   452    
+                           A   453    ;Initialise interrupt vectors:
+C102AF                     A   454    invec:
+C102AF C9                  A   455    	ret			; ditto
+                           A   456    
+                           A   457    ;De-initialise interrupt vectors:
+C102B0                     A   458    dinvec:
+C102B0 C9                  A   459    	ret			; ditto
+                           A   460    
+                           A   461    ;****************** End of user-defined code ********************************
+                           A   462    ;		Do not change anything below here.
+                           A   463    
+                           A   464    ;Modem character test for 100 ms
+C102B1                     A   465    mrd:
+Zilog eZ80 Macro Assembler Version 4.2 (11121401) RELISTED                                      22-Aug-13     12:20:44     page:  10
+
+
+PC     Object              I  Line    Source D:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SAMPLE~1\MPM-eZ80\zmpez80.asm
+C102B1 C5                  A   466    	push	bc		; save bc
+C102B2 016400              A   467    	ld	bc,100		; set limit
+C102B5                     A   468    mrd1:
+C102B5 CD 0F 02            A   469    	call	mirdy & %FFFF		; char at modem?
+C102B8 20 0F               A   470    	jr	nz,mrd2		; yes, exit
+C102BA 210100              A   471    	ld	hl,1		; else wait 1ms
+C102BD CD FE 02            A   472    	call	waithlms & %FFFF
+C102C0 0B                  A   473    	dec	bc		; loop till done
+C102C1 78                  A   474    	ld	a,b
+C102C2 B1                  A   475    	or	c
+C102C3 20 F0               A   476    	jr	nz,mrd1
+C102C5 210000              A   477    	ld	hl,0		; none there, result=0
+C102C8 AF                  A   478    	xor	a
+C102C9                     A   479    mrd2:
+C102C9 C1                  A   480    	pop	bc
+C102CA C9                  A   481    	ret
+                           A   482    
+                           A   483    ; Inline print routine: destroys A and HL
+                           A   484    
+C102CB                     A   485    print:
+C102CB E3                  A   486    	ex	(sp),hl		; get address of string
+C102CC                     A   487    ploop:
+C102CC 7E                  A   488    	ld	a,(hl)		; get next
+C102CD 23                  A   489    	inc	hl		; bump pointer
+C102CE B7                  A   490    	or	a		; done if zero
+C102CF 28 05               A   491    	jr	z,pdone
+C102D1 CD D8 02            A   492    	call	cout & %FFFF		; else print
+C102D4 18 F6               A   493    	jr	ploop		; and loop
+C102D6                     A   494    pdone:
+C102D6 E3                  A   495    	ex	(sp),hl		; restore return address
+C102D7 C9                  A   496    	ret			; and quit
+                           A   497    
+                           A   498    ;
+                           A   499    ;Output a character in A to the console
+                           A   500    ;
+C102D8                     A   501    cout:
+C102D8 C5                  A   502    	push	bc		; save regs
+C102D9 D5                  A   503    	push	de
+C102DA E5                  A   504    	push	hl
+C102DB DDE5                A   505    	PUSH	IX
+C102DD FDE5                A   506    	PUSH	IY
+                           A   507    
+C102DF 5F                  A   508    	ld	e,a		; character to E
+C102E0 0E06                A   509    	ld	c,6
+C102E2 CD0500              A   510    	call	bdos & %FFFF		; print it
+                           A   511    
+C102E5 FDE1                A   512    	POP	IY
+C102E7 DDE1                A   513    	POP	IX
+C102E9 E1                  A   514    	pop	hl
+C102EA D1                  A   515    	pop	de
+C102EB C1                  A   516    	pop	bc
+C102EC C9                  A   517    	ret
+Zilog eZ80 Macro Assembler Version 4.2 (11121401) RELISTED                                      22-Aug-13     12:20:44     page:  11
+
+
+PC     Object              I  Line    Source D:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SAMPLE~1\MPM-eZ80\zmpez80.asm
+                           A   518    
+                           A   519    ;Wait(seconds)
+C102ED                     A   520    wait:
+C102ED 210200              A   521    	ld	hl,2
+C102F0 39                  A   522    	add	hl,sp
+C102F1 EB                  A   523    	ex	de,hl		; get delay size
+C102F2 CD FF 02            A   524    	call	getparm & %FFFF
+                           A   525    
+                           A   526    .comment !				; fall thru to..
+                           A   527    ;Wait seconds in HL
+                           A   528    waithls:
+                           A   529    	push	bc		; save bc
+                           A   530    	push	de		; de
+                           A   531    	push	ix		; and ix
+                           A   532    	PUSH	IY
+                           A   533    	ld	ix,0		; then point ix to 0
+                           A   534    				; so we don't upset memory-mapped i/o
+                           A   535    
+                           A   536    ;Calculate values for loop constants. Need to have two loops to avoid
+                           A   537    ;   16-bit overflow with clock speeds above 9 MHz.
+                           A   538    
+                           A   539    outerval	equ	(clkspd / 10) + 1
+                           A   540    innerval	equ	(6667 / outerval) * clkspd
+                           A   541    
+                           A   542    wait10:
+                           A   543    	ld	b,outerval
+                           A   544    
+                           A   545    wait11:
+                           A   546    	ld	de,innerval
+                           A   547    
+                           A   548    wait12:
+                           A   549    	bit	0,(ix)		; time-wasters
+                           A   550    	bit	0,(ix)
+                           A   551    	bit	0,(ix)		; 20 T-states each
+                           A   552    	bit	0,(ix)
+                           A   553    	bit	0,(ix)
+                           A   554    	bit	0,(ix)
+                           A   555    	dec	de
+                           A   556    	ld	a,e
+                           A   557    	ld	a,d
+                           A   558    	or	e
+                           A   559    	jr	nz,wait12	; 150 T-states per inner loop
+                           A   560    	djnz	wait11		; decrement outer loop
+                           A   561    	dec	hl		; ok, decrement count in hl
+                           A   562    	ld	a,h
+                           A   563    	or	l
+                           A   564    	jr	nz,wait10
+                           A   565    	POP	IY
+                           A   566    	pop	ix		; done -- restore ix
+                           A   567    	pop	de		; de
+                           A   568    	pop	bc		; and bc
+                           A   569    
+Zilog eZ80 Macro Assembler Version 4.2 (11121401) RELISTED                                      22-Aug-13     12:20:44     page:  12
+
+
+PC     Object              I  Line    Source D:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SAMPLE~1\MPM-eZ80\zmpez80.asm
+                           A   570    !
+                           A   571    
+C102F5 C9                  A   572    	ret
+                           A   573    
+                           A   574    ;Wait milliseconds
+C102F6                     A   575    mswait:
+C102F6 210200              A   576    	ld	hl,2
+C102F9 39                  A   577    	add	hl,sp
+C102FA EB                  A   578    	ex	de,hl		; get delay size
+C102FB CD FF 02            A   579    	call	getparm & %FFFF
+                           A   580    				; fall thru to..
+                           A   581    ;Wait milliseconds in HL
+                           A   582    
+C102FE                     A   583    waithlms:
+                           A   584    
+                           A   585    .comment !
+                           A   586    	push	de
+                           A   587    	PUSH	IX
+                           A   588    	PUSH	IY
+                           A   589    w1ms0:
+                           A   590    	ld	de,39 * clkspd
+                           A   591    w1ms1:
+                           A   592    	dec	de
+                           A   593    	ld	a,d
+                           A   594    	or	e
+                           A   595    	jr	nz,w1ms1
+                           A   596    	dec	hl
+                           A   597    	ld	a,h
+                           A   598    	or	l
+                           A   599    	jr	nz,w1ms0
+                           A   600    
+                           A   601    	POP	IY
+                           A   602    	POP	IX
+                           A   603    	pop	de
+                           A   604    !
+C102FE C9                  A   605    	ret
+                           A   606    
+                           A   607    ;Get next parameter from (de) into hl
+C102FF                     A   608    getparm:
+C102FF EB                  A   609    	ex	de,hl		; get address into hl
+C10300 5E                  A   610    	ld	e,(hl)		; get lo
+C10301 23                  A   611    	inc	hl
+C10302 56                  A   612    	ld	d,(hl)		; then hi
+C10303 23                  A   613    	inc	hl		; bump for next
+C10304 EB                  A   614    	ex	de,hl		; result in hl, address still in de
+C10305 C9                  A   615    	ret
+                           A   616    
+                           A   617    ;Get address of user-defined variables
+                           A   618    
+C10306                     A   619    getvars:
+C10306 21 0A 03            A   620    	ld	hl,uservars & %FFFF
+C10309 C9                  A   621    	ret
+Zilog eZ80 Macro Assembler Version 4.2 (11121401) RELISTED                                      22-Aug-13     12:20:44     page:  13
+
+
+PC     Object              I  Line    Source D:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\SAMPLE~1\MPM-eZ80\zmpez80.asm
+                           A   622    
+C1030A                     A   623    uservars:
+C1030A 4100                A   624    	dw	overdrive	; .OVR etc. drive/user
+C1030C 0000                A   625    	dw	overuser
+                           A   626    
+                           A   627    
+                           A   628    
+                           A   629    	end
+
+
+Errors: 0
+Warnings: 0
+Lines Assembled: 567

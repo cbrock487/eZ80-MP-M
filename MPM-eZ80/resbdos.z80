@@ -1,0 +1,2447 @@
+;Translated by MAKEZ80, version 3.2 March 19, 1984.
+
+;********************************************************
+;                 MP/M 2.1 RESBDOS.ASM
+;
+;                REDUCED UNIT I/O VERSION
+;                        BRUCE JONES
+;                         DEC 11/84
+;********************************************************
+
+;REDUCED KEYBORD INTERVENTION, DOES NOT SUPPORT THE FOLLOWING
+
+;1-EXTENDED COMMAND LINE EDITING (ONLY DOES NON-DESTRUCTIVE BACK SPACE)
+;2-^P PRINTER TOGGLES
+;3 ^D DETACH OR RE-ATTACH
+;4 NO BREAK POINT SUPPORT FOR RDT OR DDT (TRAPS THEM OUT TO WARM START)
+
+;IN RETURN YOU GET THE FOLLOWING FEATURES
+
+;1  FORCES ALL CONSOLE I/O AS DIRECT MODE (THUS "TAMPER PROOF")
+;2  ABOUT 800 BYTES OF FREE SPACE AT THE TOP FOR USE AS A 512 BYTE
+;   XIOS DISK SECTOR BUFFER, 128 BYTES FOR XIOS DIRECTORY BUFFER AND
+;   128 BYTES FOR XIOS CONSOLE AND PRINTER I/O TABLES
+
+
+CR	EQU	0Dh
+LF	EQU	0Ah
+TAB	EQU	09
+BS	EQU	08
+
+	comment	"
+;********************************************************
+;                    JUMP TABLE 1
+;********************************************************
+
+START0:	JP	BDOSFCN			;BDOS FUNCTION ENTRY POINT
+START1:	JP	COLDSTART		;XIOS JUMP TABLE (RESET SYSTEM)
+START2:	JP	START7	
+START3:	JP	CALLSTART6	
+START4:	JP	SWITCHUSERBANK	
+START5:	JP	SWITCHSYSTEMBANK	
+START6:	JP	0			;XDOS WHEN FILLED IN
+
+
+
+XDOS		EQU	START0-6	;0EFFAH
+COLDSTART	EQU	START0+0C00H	
+WARMSTART	EQU	START0+0C03H	
+
+;XIOSCONSTAT	EQU	START0+0C06H	CALL.IL		ConsoleOutputADL
+;XIOSCONIN	EQU	START0+0C09H	
+;XIOSCONOUT	EQU	START0+0C0CH	CALL.IL		Z,ConsoleInputADL
+;XIOSLIST	EQU	START0+0C0FH	
+SELECTDISK	EQU	START0+0C1BH	
+SELMEMORY	EQU	START0+0C33H	
+XIOSSYSTEMINIT	EQU	START0+0C45H	
+	"
+
+
+	external	Xdos.ADL, XdosIX.ADL,ReadyListRoot, XdosIX.ADL, ConsoleStatusADL, ConsoleInputADL, ConsoleOutputADL
+	public		ResBdosInit.ADL, RESBDOSbase, Xbdos,Xbdos.Z80, Xbdos_breakpoint
+
+
+	section		Common_Bank					;this code goes in Common Bank
+	.assume		ADL = 0
+	
+	
+;********************************************************
+;             INITIALIZATION PROCESS #1
+;********************************************************
+
+START7:	
+INIT1:	
+	LD	(SYSTEMDATAPAGE),HL	
+	LD	L,0Eh				;INDEX FOR BNKBDOS BASE PAGE
+	LD	BC,INSERT0+2			;WHERE TO SAVE IT *** DO LABEL ***
+	LD	A,(HL)				;GET IT INTO ACC
+	LD	D,A				;MAKE D BASE PAGE TOO
+	LD	(BC),A				;MAKE LOCAL ADDRESS
+	EX	DE,HL				;HL <> DE
+	LD	L,3				;BASE + 3
+	LD	(BNKBDOS2 +1),HL		;SAVE HERE
+	LD	L,6				;BASE + 6
+	LD	(START6 +1),HL			;SAVE HERE 
+	LD	L,9				;BASE + 9
+	LD	DE,LOCALBUFFER			;PUT POINTER INTO BNKBDOS
+	LD	(HL),E				;DO LOW
+	INC	HL				;POINT NEXT
+	LD	(HL),D				;DO HI
+	INC	HL				;POINT NEXT
+	EX	DE,HL				;HL <> DE
+	LD	HL,(SYSTEMDATAPAGE)		;GET SYSTEM DATA PAGE TO HL
+	EX	DE,HL				;HL <> DE
+	LD	(HL),E				;LOW TO MEM
+	INC	HL				;POINT NEXT
+	LD	(HL),D				;HI TO MEM
+	INC	HL				;POINT NEXT
+	PUSH	HL				;SAVE HL FOR DIRECTORY POINTER LATER
+
+BNKBDOS2:	
+
+;	CALL	0				;GO BNKBDOS (BnkBdos is inited in XDOS now
+	JP	INIT2	
+
+
+;********************************************************
+;                    JUMP TABLE 2
+;********************************************************
+
+;	JP	STOPCHECK	
+;	JP	GETREADYLISTROOT		;GET READY LIST ROOT
+;	JP	READYROOTTOHL	
+;	JP	NAMECRLF			;PRINT CR,LF NAME
+;	JP	GETPROCESSMESS	
+;	JP	GETPROCESSCRLF	
+;	JP	PRINTXIOSCON			;PRINT ON XIOS CONSOLE
+;	JP	GETCURMEMIDX			;GET CURRENT MEM SEG IDX
+
+
+;********************************************************
+;             INITIALIZATION PROCESS #2
+;********************************************************
+
+
+ResBdosInit.ADL:	LD		C,134				;Make Queue
+			LD		DE,DiskCqcb
+			CALL.IL		Xdos.ADL
+
+			LD		C,139				;Write Queue
+			LD		DE,MXDisk
+			CALL.IL		Xdos.ADL
+
+
+;	create MXList mutual exclusion printer queue
+
+			LD		C,134				;Make Queue
+			LD		DE,ListCqcb
+			JP		Xdos.ADL
+
+
+
+
+
+
+
+
+
+
+
+
+INIT2:	LD	HL,(SYSTEMDATAPAGE)	
+	LD	C,H	
+	LD	L,7EH	
+	LD	DE,IOTABLE4	
+	LD	(HL),E	
+	INC	HL	
+	LD	(HL),D	
+	LD	L,0FCH	
+	LD	A,(HL)	
+	INC	HL	
+	LD	H,(HL)	
+	LD	L,A	
+	LD	DE,5	
+	ADD	HL,DE	
+	LD	(READYROOT),HL	
+	LD	DE,91H				;POINT XDOS MEM SEG TABLE
+	ADD	HL,DE	
+	LD	(XDOSMEMTABLE),HL		;SAVE POINTER
+	LD	H,C				;RECOVER SYSTEM DATA PAGE HI
+	LD	L,3				;POINT SYS CALL USR STACK
+	LD	A,(HL)				;GET SCUS FLAG TO A
+	LD	(SYSCALUSTKFLAG),A		;SAVE HERE
+	DEC	L				;POINT BRK. PT. #
+	LD	L,(HL)				;PUT IN L
+	LD	H,0				;0 H
+	LD	C,L				;SAVE L IN C
+	ADD	HL,HL				;*2 MAKE 8080 JUMP
+	ADD	HL,HL				;*4
+	ADD	HL,HL				;*8
+	LD	(HL),0C3H			;STORE JUMP
+	INC	HL				;POINT NEXT
+	LD	DE,DOBREAKPOINT			;BREAKPOINT HANDLER
+	LD	(HL),E				;SET LOW
+	INC	HL				;POINT NEXT
+	LD	(HL),D				;SET HIGH
+	LD	A,0C3H				;A JUMP
+	LD	(0),A				;SET AT 0 IN SYSTEM BANK
+	LD	HL,RESBDOSWARM			;WARMSTART
+	LD	(1),HL				;SET AT 1 IN SYSTEM BANK
+;	CALL	XIOSSYSTEMINIT			;LET XIOS INIT SYSTEM
+	EI
+
+	LD	C,134				;MAKE QUEUE	
+	LD	DE,MXDISKQUEUE			;MXDISK QUEUE
+;	CALL.IL		Xdos.ADL
+	
+	LD	C,139				;WRITE QUEUE
+	LD	DE,MXDISKTAIL	
+;	CALL.IL		Xdos.ADL
+		
+	LD	C,134				;MAKE QUEUE
+	LD	DE,MXLISTQUEUE			;MXLIST QUEUE
+;	CALL.IL		Xdos.ADL
+	
+	LD	HL,0FFFFh
+	LD	(L015C),HL
+	LD	(L0166),HL
+
+
+	LD	C,0
+	CALL	SELECTDISK
+
+	LD	DE,8				;GET DIRECTORY BUFFER
+	ADD	HL,DE
+	LD	E,(HL)
+	INC	HL
+	LD	D,(HL)
+	JP	INIT3
+
+	DB	' COPYRIGHT (C) 1981, DIGITAL RESEARCH '
+	DB	0
+	DB	14h,01,00
+
+STACKSAVE:	
+
+	DB	05,0ECh
+
+	DB	00
+
+
+;********************************************************
+;                     JUMP TABLE 3
+;********************************************************
+
+RESBDOSCOLD:
+;	JP	COLDSTART			;XIOS COLD START	
+
+RESBDOSWARM:	
+
+;	JP	WARMSTART			;XIOS WARM START
+;	JP	RESBDOSCONSTAT
+;	JP	RESBDOSRAWCONIN
+;	JP	RESBDOSRAWCONOUT
+;	JP	RESBDOSLISTOUT
+
+
+;********************************************************
+;            INITIALIZATION PROCESS #3
+;********************************************************
+
+INIT3:	EX	DE,HL				;PUT DIR BUFFER INTO HL
+	LD	(DIRBUFFPOINTER),HL		;SAVE HERE
+	EX	DE,HL				;PUT HL BACK INTO DE
+	POP	HL				;RECOVER HL
+	LD	(HL),E				;DIR BUFFER INTO M
+	INC	HL
+	LD	(HL),D
+	RET
+
+
+;********************************************************
+;             RESBDOS CONSOLE STATUS TEST
+;********************************************************
+
+;RESBDOSCONSTAT:
+
+;	LD	E,0FEH				;GET CONSOLE STATUS
+;	LD	C,6				;DIRECT CONSOLE I/O
+;	JP	BDOSFCN
+
+
+;********************************************************
+;              RESBDOS RAW CONSOLE INPUT
+;********************************************************
+
+;RESBDOSRAWCONIN:	
+	
+;	LD	C,3
+;	JP	BDOSFCN
+
+
+;********************************************************
+;           RESBDOS RAW CONSOLE OUTPUT
+;********************************************************
+
+;RESBDOSRAWCONOUT:	
+	
+;	LD	E,C
+;	LD	C,4
+;	JP	BDOSFCN
+
+
+;********************************************************
+;                 RESBDOS LIST OUTPUT
+;********************************************************
+
+;RESBDOSLISTOUT:
+	
+;	LD	E,C
+;	LD	C,5
+;	JP	BDOSFCN
+
+	comment		"
+
+;********************************************************
+;             SYSTEM MUTUAL EXCLUSION QUEUES
+;********************************************************
+	comment"
+MXDISKQUEUE:	
+
+	DB	0,0
+	DB	'MXDisk  '
+	DB	0,0,1,0,0,0,0,0,0,0,0,0,0,0,0,0
+
+MXDISKTAIL:
+	DW	MXDISKQUEUE
+
+MXLISTQUEUE:
+	DB	0,0
+	DB	'MXList  '
+	DB	0,0
+L015C:	DB	0FFH,0FFH,0,0,0,0,0,0,0,0
+L0166:	DB	0FFH,0FFH
+	DW	MXLISTQUEUE
+
+
+;********************************************************
+;                 BDOS FUNCTION ENTRY
+;********************************************************
+
+;BDOSFCN:	
+	LD	A,C		;USER FUNCTION TO ACC
+	OR	A,C		;TEST 00H
+	JP	Z,SYSTEMRESET	;IF SO DO SYSTEM RESET
+
+	JP	P,BDOSIO	;IF <127 GO BDOS I/O FUNCTION
+
+	CALL.IL	Xdos.ADL	;ELSE DO XDOS FUNCTION
+	
+	LD	A,L
+	RET
+
+
+;********************************************************
+;           SET BAD DISK FUNCTION RETURN CODE
+;********************************************************
+
+BADDISKFUNCTION:
+	LD	HL,0FFFFh
+	LD	A,L
+	RET
+
+	"
+
+
+
+RESBDOSbase:
+Xbdos:			LD		IX,(ReadyListRoot & %FFFF)
+
+			LD		A,C
+			CP		12				;test for <12
+			JP		C,CnsFunc & %FFFF		;jump if console I/O
+
+			CP		104
+			JR		NC,CALL_Xdos			;Functions 104 and higher go to XDOS
+
+			CP		26				;setDMA ?
+			JR		NZ,Bdos2				;Function >26
+
+			INC		DE				;incr DMA address
+			LD		A,E
+			OR		D
+			JR		Z,Bdos1				;if 0, it is Flush
+
+			DEC		DE				;reset to original DMA value
+
+Bdos1:			LD		(IX +PD_DMA),DE
+			RET
+
+
+InvalidFuncReq:		LD		HL,%FFFF			;externally referenceable so that XDOS can use this
+			LD		A,L
+RESBDOSbase:		RET
+
+
+
+
+
+
+
+
+
+
+
+;********************************************************
+;                BREAKPOINT HANDLER
+;********************************************************
+
+DOBREAKPOINT:
+	JP	START1	
+
+
+
+ADDRESS0:	
+
+	EX	DE,HL	
+	POP	HL	
+	LD	SP,HL	
+	EX	DE,HL	
+	RET	
+
+
+;********************************************************
+;                  STACK SWAP TEST
+;********************************************************
+	comment	"
+STACKSWAPTEST:	
+
+	LD	A,(SYSCALUSTKFLAG)		;TEST SYSTEM CALL STACK FLAG
+	OR	A	
+	RET	Z	;NO SWAP IF NOT SET
+	LD	HL,(READYROOT)	;GET ADDRESS READY LIST ROOT
+	LD	A,(HL)	;LOW INTO ACC
+	INC	HL	;POINT HI
+	LD	H,(HL)	;HI INTO H
+	LD	L,A	;LOW INTO L
+	LD	A,8	;INDEX 8 BYTES (STACK SWAP FLAG)
+	ADD	A,L	;TO L
+	LD	L,A	;SET L IN 8
+	LD	A,0	;ZERO TO ACC
+	ADC	A,H	;PASS ANY CARRY WITH H
+	LD	H,A	;UPDATE H
+	LD	A,(HL)	;GET PROCESS NAME(2) INTO ACC
+	AND	80H	;TEST IF PROCESS IN BDOS
+	JP	Z,DOSTACKSWAP	;IF NOT GOTO DO STACK SWAP
+	XOR	A	;SET ACC. AND ZF TO 0
+	RET	
+	"
+
+;********************************************************
+;                    DO STACK SWAP
+;********************************************************
+	comment"
+DOSTACKSWAP:	
+
+	LD	A,7	;POINT TO MEMORY SEG. TABLE IDX
+	ADD	A,L	
+	LD	L,A	
+	LD	A,0	
+	ADC	A,H	
+	LD	H,A	
+	LD	A,(HL)	;GET MEM SEGMENT TABLE IDX
+	OR	A	;TEST IF 00H (SYSTEM BANK)
+	RET	Z	
+	INC	A	
+	RET	
+	"
+
+;********************************************************
+;             BDOS I/O FUNCTIONS FROM HERE
+;********************************************************
+
+BDOSIO:	
+	CALL	STACKSWAPTEST	;SEE IF STACK SWAP NEEDED
+	JP	Z,DOBDOSFCN	;IF ZERO SET NO STACK SWAP
+	DEC	A	;COUNT DOWN MEM SEG TABLE IDX
+	DEC	A	
+	ADD	A,A	
+	ADD A,'P'	;50H
+	LD	HL,(SYSTEMDATAPAGE)	
+	LD	L,A	
+	LD	A,D	;SAVE FCB ADDRESS
+	LD	B,E	
+	LD	E,(HL)	
+	INC	HL	
+	LD	D,(HL)	
+	LD	HL,0000	
+	ADD	HL,SP	
+	EX	DE,HL	
+	LD	SP,HL	
+	PUSH	DE	
+	LD	HL,ADDRESS0	
+	PUSH	HL	
+	LD	D,A	;RECOVER FCB ADDRESS
+	LD	E,B	
+
+
+;********************************************************
+;             DO BDOS FUNCTION HANDLER
+;********************************************************
+
+DOBDOSFCN:
+	LD	A,C				;GET BDOS FUNCTION
+	CP	0CH				;TEST <12
+	JP	C,DOUNITIO			;IF LESS DO UNIT RECORD IO
+	CP	A,26				;1Ah  SET DMA ?
+	JP	NZ,DODISKIO			;IF NOT GO HERE
+	
+	CALL	GETREADYLISTROOT		;GET READY LIST ROOT
+	
+	LD	A,PD_DMA			;14h INDEX TO DMA ADDRESS
+	ADD	A,L
+	LD	L,A
+	LD	A,0
+	ADC	A,H
+	LD	H,A
+	INC	DE				;INX DMA ADDRESS IN DE
+	LD	A,E				;GET E TO ACC.
+	OR	A,D				;OR WITH D
+	JP	Z,DMATORAM			;IF 0 IT IS FLUSH
+	DEC	DE				;RESET TO ORIGINAL DMA
+
+
+;********************************************************
+;            PUT DMA ADDRESS INTO MEMORY
+;********************************************************
+
+DMATORAM
+	LD	(HL),E				;SET LOW IN MEM
+	INC	HL				;POINT NEXT
+	LD	(HL),D				;SET HI IN MEM
+	RET					;DONE
+
+
+;********************************************************
+;                     DO DISK I/O 
+;********************************************************
+
+DODISKIO:	
+	CP	34h				;SEE IF STANDARD DISK STUFF
+	JP	C,STANDARDDISKIO		;IF SO GO HERE
+
+	CP	64h
+	JP	C,BADDISKFUNCTION
+
+	CP	6Dh	
+	JP	NC,BADDISKFUNCTION	
+
+
+;********************************************************
+;                 STANDARD DISK I/O
+;********************************************************
+
+STANDARDDISKIO:	
+
+	CP	47				;SEE IF CHAIN TO PROGRAM
+	JP	Z,CHAIN				;IF SO GO CHAIN
+
+	PUSH	DE				;SAVE FCB
+	PUSH	BC				;SAVE FUNCTION
+;	CALL	GETLIVEKBFLAG			;GET K.B. FLAG
+;	CZ	GETCONSTATUS			;IF FLAG NOT ON TEST FOR QUEUE
+						;DO A DISPATCH OR GET CONSOLE STATUS
+
+	CALL	GETREADYLISTROOT		;GET READY LIST ROOT
+	
+	LD	DE,PD_name_7			;0Dh  GET NAME(7)
+	ADD	HL,DE
+	LD	A,(HL)
+	AND	80H				;TEST NO-ABORT BIT
+	JP	NZ,TESTSEARCHFIRST
+
+	DEC	HL				;POINT NAME(6)
+	LD	A,(HL)
+	AND	7FH				;UNSET ABORT ATTEMPT BIT
+	LD	(HL),A
+	DEC	HL
+	DEC	HL
+	DEC	HL
+	DEC	HL
+	DEC	HL				;POINT NAME(1)
+	LD	A,(HL)
+	OR	80h				;SET FLAG FOR BDOS EXECUTION
+	LD	(HL),A	
+
+
+;********************************************************
+;                TEST SEARCH FOR FIRST
+;********************************************************
+
+TESTSEARCHFIRST:	
+	
+	LD	C,137			;89h READ QUEUE FUNCTION
+	LD	DE,MXDISKTAIL
+	CALL.IL		Xdos.ADL	;XDOS
+	
+	POP	BC			;RECOVER FUNCTION
+	POP	DE			;RECOVER DE
+	LD	HL,0000
+	ADD	HL,SP
+	LD	(STACKSAVE),HL		;SAVE USER STACK
+	LD	SP,STACKSAVE	
+	LD	A,C
+	CP	11H			;TEST IF SEARCH FOR FIRST
+	JP	NZ,TESTSEARCHNEXT
+
+	CALL	GETREADYLISTROOT	;GET READY LIST ROOT
+
+	PUSH	DE			;SAVE FCB POINTER
+	LD	DE,PD_SearchA		;1Ah  INDEX FOR SEARCHA IN P.D.
+	ADD	HL,DE
+	POP	DE			;RECOVER FCB POINTER
+	LD	(HL),E			;SAVE IN SEACHA
+	INC	HL
+	LD	(HL),D
+	JP	TESTSTANDARDDISK
+
+
+;********************************************************
+;                TEST SEARCH FOR NEXT
+;********************************************************
+
+TESTSEARCHNEXT:	
+
+	CP	12h			;SEE IF SEARCH NEXT
+	JP	NZ,TESTSTANDARDDISK
+	CALL	GETREADYLISTROOT	;GET READY LIST ROOT
+	LD	DE,1AH			;INDEX FOR SEARCHA
+	ADD	HL,DE
+	LD	E,(HL)			;GET FCB POINTER INTO DE
+	INC	HL
+	LD	D,(HL)
+
+
+;********************************************************
+;       TEST FOR STANDARD DISK I/O FUNCTIONS
+;********************************************************
+
+TESTSTANDARDDISK:	
+	
+	LD	HL,DISKVECTOR0		;INITIAL VECTOR TABLE
+	LD	A,C			;GET BDOS FUNCTION #
+	CP	A,64h			;COMPARE WITH 64H
+	JP	C,NOWDODISKIO		;ON CARRY GO HERE
+
+	LD	HL,USERRETURNSAVE	;POINT TO USER RETURN SAVE
+
+
+;********************************************************
+;             DO DISK I/O FROM VECTORS HERE
+;********************************************************
+
+NOWDODISKIO:	
+	
+	LD	B,0			;ZERO B
+	ADD	HL,BC			;POINT HL TO DISK I/O TABLE
+	LD	A,(HL)			;GET INTO ACC
+	LD	B,A			;SAVE IN B
+	PUSH	BC			;SAVE BC
+	PUSH	DE			;SAVE FCB
+	RRA				;SEE IF BIT 0 SET
+	JP	C,MOVETODIRBUFFER
+
+	RRA				;SEE IF BIT 1 SET
+	JP	C,MOVE16
+
+	RRA				;SEE IF BIT 2 SET
+	JP	C,USERFCBTOMASTER
+
+	JP	TESTNEXTFILEOP
+
+
+;********************************************************
+;            MOVE 16 BYTES TO LOCAL BUFFER
+;********************************************************
+
+MOVE16:	
+	LD	HL,LOCALBUFFER	
+	PUSH	HL
+	LD	B,16			;10h
+
+	PUSH	BC
+	JP	MOVEFROMDMA
+
+
+;********************************************************
+;         MOVE RECORD INTO DIRECTORY BUFFER
+;********************************************************
+
+MOVETODIRBUFFER:
+	LD	HL,(DIRBUFFPOINTER)
+	PUSH	HL
+	LD	B,128			;80h BYTE COUNTER
+	PUSH	BC			;SAVE IT
+
+
+;********************************************************
+;                   MOVE BLOCK FROM DMA
+;********************************************************
+
+MOVEFROMDMA:
+	CALL	GETACTIVEDMA
+
+	EX	DE,HL			;PUT DMA INTO DE
+	POP	BC			;RECOVER COUNTER
+	POP	HL			;RECOVER BUFFER POINTER
+
+	CALL	MOVEBLOCK
+
+	POP	DE			;RECOVER FCB/DMA
+	PUSH	DE			;RE-SAVE
+
+
+;********************************************************
+;            GET USER FCB TO MASTER FCB
+;********************************************************
+
+USERFCBTOMASTER:
+
+	LD	HL,MASTERFCB
+	LD	B,36			;USER FCB LENGTH
+	CALL	MOVEBLOCK
+
+	LD	DE,MASTERFCB
+
+
+;********************************************************
+;            TEST FOR NEXT FILE OPERATION
+;********************************************************
+
+TESTNEXTFILEOP:
+	LD	A,C			;RECOVER FUNCTION
+	LD	B,0			;ZERO B
+	CP	29h			;SEE IF TEST & WRITE RECORD
+	JP	Z,TESTANDWRITE
+
+	PUSH	DE			;SAVE  FCB
+
+	CALL	GETPDEXTENSION		;GET PD EXTENSION
+	
+	POP	DE			;RECOVER FCB
+	LD	A,(HL)			;GET EXTENSION BYTE
+	DEC	A			;TEST
+	JP	Z,PASSTOBNKXDOS		;LET XDOS DO FUNCTION
+
+	LD	HL,RECORDIOVECTORS	
+	INC	B
+
+
+GETNEXTENTRY:
+	LD	A,(HL)
+	OR	A
+	JP	Z,PASSTOBNKXDOS
+
+	CP	C
+	JP	Z,TESTANDWRITE
+
+	INC	HL
+	JP	GETNEXTENTRY
+
+
+;********************************************************
+;             PASS FUNCTION TO BNKXDOS
+;********************************************************
+
+PASSTOBNKXDOS:
+	CALL	GOBNKXDOS
+
+
+;********************************************************
+;          DO BLOCK MOVE OR QUEUE FUNCTION 
+;********************************************************
+
+DOMOVEORQUEUE:
+	POP	DE
+	POP	BC
+	LD	A,B
+	RLA
+	JP	C,DIRBUFTOACTIVDMA
+
+	RLA
+	JP	C,MOVE4			;MOVE 4 BYTES
+	LD	HL,MASTERFCB
+	EX	DE,HL
+	LD	B,21h
+	RLA
+	JP	C,MOVEANDEND
+	
+	RLA
+	JP	NC,QUEUEANDEND
+	LD	A,C
+	CP	69h
+	LD	B,4
+	JP	Z,MOVEANDEND
+	
+	CP	6Bh
+	LD	B,6
+	JP	Z,MOVEANDEND
+	
+	LD	B,'$'
+	CP	0Fh
+	JP	Z,TESTEXTENT
+	
+	CP	16h
+	JP	NZ,MOVEANDEND
+
+
+;********************************************************
+;                     TEST EXTENT
+;********************************************************
+
+TESTEXTENT:
+	DEC	B
+	PUSH	HL
+	LD	HL,0Ch				;INDEX TO EXTENT #
+	ADD	HL,DE
+	LD	A,(HL)				;GET EXTENT # TO ACC.
+
+	POP	HL
+	AND	80h				;MASK WITH 10000000B
+
+	JP	NZ,MOVEANDEND
+	
+	LD	B,21h
+	JP	MOVEANDEND
+
+
+;********************************************************
+;                    MOVE 4 BYTES 
+;********************************************************
+
+MOVE4:	PUSH	DE
+	CALL	GETACTIVEDMA
+
+	LD	B,3
+	CALL	MOVETOLOCALBUF
+
+	POP	DE
+	JP	QUEUEANDEND
+
+
+;********************************************************
+;        MOVE DIRECTORY BUFFER TO ACTIVE DMA
+;********************************************************
+
+DIRBUFTOACTIVDMA:
+	LD	HL,(DIRBUFFPOINTER)
+	EX	DE,HL
+	LD	HL,(ACTIVEDMA)
+	LD	B,80h
+
+
+;********************************************************
+;                 MOVE BLOCK AND END
+;********************************************************
+
+MOVEANDEND:
+	CALL	MOVEBLOCK
+
+
+;********************************************************
+;                   QUEUE AND END
+;********************************************************
+
+QUEUEANDEND:
+	LD	HL,(STACKSAVE)
+	LD	SP,HL
+
+QUEUEANDEND1:
+	LD	HL,(BNKXDOSHLWORD)
+	PUSH	HL
+	LD	C,8Bh				;WRITE QUEUE
+	LD	DE,MXDISKTAIL
+	CALL.IL		Xdos.ADL
+
+	CALL	GETREADYLISTROOT
+	
+	LD	DE,7	;NAME(1)
+	ADD	HL,DE
+	LD	A,(HL)				;GET BYTE
+	AND	7Fh				;STRIP BDOS FLAG
+	CP	(HL)				;TEST BIT 7
+	LD	(HL),A				;INSERT IN NAME
+	JP	Z,ENDOPERATION			;IF NOT IN BDOS
+	
+	INC	HL				;POINT NAME(6)
+	INC	HL
+	INC	HL
+	INC	HL
+	INC	HL	
+	LD	A,(HL)				;GET BYTE
+	AND	7FH				;STRIP ATTEMPT ABORT BIT
+	CP	(HL)				;TEST BIT 7
+	LD	(HL),A				;RESTORE
+	CALL	NZ,SYSTEMRESET			;IF ABORT ATTEMPTED
+
+
+;********************************************************
+;               END CURRENT OPERATION
+;********************************************************
+
+ENDOPERATION:
+	POP	HL
+	LD	A,L
+	LD	B,H
+	RET
+
+
+;********************************************************
+;                    GO TO BNKXDOS
+;********************************************************
+
+GOBNKXDOS:
+	PUSH	DE
+	PUSH	BC
+	CALL	GETMEMIDX
+
+	LD	(CURMEMIDX),A
+	XOR	A
+	CALL	SELECTMEMORY
+
+	POP	BC
+	POP	DE
+
+INSERT0:
+
+	LEA	BC,IY+0				;make a copy if BC in IY
+
+;	CALL	0				;REAL BNKXDOS
+	CALL.IL		ParseFileName.ADL	;go directly to BNKXDOS
+
+	LD	(BNKXDOSHLWORD),HL
+	CALL	GETMEMIDX
+
+	LD	A,(CURMEMIDX)
+	JP	SELECTMEMORY
+
+
+;*********************************************************
+;               MOVE TO LOCAL BUFFER
+;*********************************************************
+
+MOVETOLOCALBUF:
+	LD	HL,(ACTIVEDMA)	
+	LD	DE,LOCALBUFFER	
+
+
+;********************************************************
+;         MOVE A BLOCK OF MEMORY FROM DE TO HL
+;********************************************************
+
+MOVEBLOCK:
+	INC	B
+
+BLOCKLOOP:
+	DEC	B
+	RET	Z
+
+	LD	A,(DE)
+	LD	(HL),A
+	INC	DE
+	INC	HL
+	JP	BLOCKLOOP
+
+
+;********************************************************
+;         VECTORS FOR RECORD I/O FUNCTIONS
+;********************************************************
+
+RECORDIOVECTORS:
+	DB	14h				;READ SEQUENTIAL
+	DB	15h				;WRITE SEQUENTIAL
+	DB	21h				;READ RANDOM
+	DB	22h				;WRITE RANDOM
+	DB	28h				;WRITE RANDOM, ZERO FILL
+	DB	0				;TRAP FOR RESET SYSTEM
+
+
+;********************************************************
+;             GET READY LIST ROOT TO HL
+;********************************************************
+
+READYROOTTOHL:
+	LD	HL,(READYROOT)
+	RET
+
+
+;********************************************************
+;                 GET READY LIST ROOT
+;********************************************************
+
+GETREADYLISTROOT:
+	LD	HL,(READYROOT)			;GET READY LIST ROOT
+	LD	A,(HL)
+	INC	HL
+	LD	H,(HL)
+	LD	L,A
+	RET
+
+
+;********************************************************
+;          GET PROCESS DESCRIPTOR EXTENSION
+;********************************************************
+
+GETPDEXTENSION:
+	CALL	GETREADYLISTROOT
+	LD	DE,PD_MultiSec_Count			;32h
+	ADD	HL,DE
+	RET
+
+
+;*******************************************************
+;          GET CURRENT MEMORY SEGMENT INDEX
+;*******************************************************
+
+GETCURMEMIDX:
+	LD	A,(CURMEMIDX)
+	RET
+
+
+;********************************************************
+;            GET PROCESS MEMORY TABLE INDEX
+;********************************************************
+
+GETMEMIDX:
+	CALL	GETREADYLISTROOT
+	
+	LD	A,PD_MemSeg				;0Fh
+	ADD	A,L
+	LD	L,A
+	LD	A,0
+	ADC	A,H
+	LD	H,A
+	LD	A,(HL)
+	RET
+
+
+;********************************************************
+;                   CALL TO START6
+;********************************************************
+
+CALLSTART6:
+	CALL	GETMEMIDX
+
+	PUSH	AF
+	XOR	A
+	PUSH	BC
+	CALL	SELECTMEMORY
+
+	POP	BC
+	CALL	START6
+
+	CALL	GETMEMIDX
+
+	POP	AF
+	JP	SELECTMEMORY
+
+
+;********************************************************
+;           CHECK FOR PROCESS TERMINATION
+;********************************************************
+
+STOPCHECK:
+	CALL	GETMEMIDX
+
+	LD	A,(CURMEMIDX)
+	CALL	SELECTMEMORY
+
+	LD	HL,0FFFFh
+	LD	(BNKXDOSHLWORD),HL
+	LD	HL,(STACKSAVE)
+
+	LD	SP,HL
+	CALL	QUEUEANDEND1
+
+	LD	A,(CURMEMIDX)
+	OR	A
+	RET	Z
+
+	INC	A
+	RET	Z
+
+L0414:	CALL	STACKSWAPTEST
+
+	JP	Z,SYSTEMRESET
+
+	LD	HL,0000
+	ADD	HL,SP
+	LD	DE,3Fh
+	ADD	HL,DE
+	LD	A,L
+	AND	0C0h
+	LD	L,A
+	DEC	HL
+	LD	D,(HL)
+	DEC	HL
+	LD	E,(HL)
+	EX	DE,HL
+	LD	SP,HL
+
+
+;********************************************************
+;                    SYSTEM RESET
+;********************************************************
+
+SYSTEMRESET:
+	CALL	GETREADYLISTROOT
+
+	LD	DE,0Fh
+	ADD	HL,DE
+	LD	A,(HL)
+	OR	A
+	RET	Z
+
+	INC	A
+	RET	Z
+
+	DEC	HL
+	DEC	HL
+	LD	A,(HL)
+	AND	80h
+	RET	NZ
+
+	LD	C,8Fh				;TERMINATE PROCESS
+	LD	DE,0000
+	JP	XDOS
+
+
+;********************************************************
+;                 SWITCH USER BANK
+;********************************************************
+
+SWITCHUSERBANK:
+	CALL	GETMEMIDX
+
+	LD	A,(CURMEMIDX)
+	JP	SELECTMEMORY
+
+
+;********************************************************
+;                SWITCH SYSTEM BANK
+;********************************************************
+
+SWITCHSYSTEMBANK:
+	CALL	GETMEMIDX
+	XOR	A
+
+
+;********************************************************
+;                     SELECT MEMORY
+;********************************************************
+
+SELECTMEMORY:
+	DI
+	LD	(HL),A
+	INC	A
+	JP	Z,ENABLEINT
+	DEC	A
+	ADD	A,A
+	ADD	A,A
+	LD	HL,(XDOSMEMTABLE)
+	ADD	A,L
+	LD	C,A
+	LD	A,00
+	ADC	A,H
+	LD	B,A
+	CALL	SELMEMORY			;XIOS SELECT MEMORY
+
+
+ENABLEINT:
+	EI
+	RET
+
+
+	external	ReadyListRoot,SystemData
+
+XDOSMEMTABLE:	DW	0000
+
+READYROOT:	DW	ReadyListRoot
+SYSTEMDATAPAGE:	DW	SystemData
+
+
+SYSCALUSTKFLAG:	DB	0
+HLBREAKSAVE:	DB	0
+L0472:		DB	0
+
+USERRETURNSAVE:	DW	0000
+
+DIRBUFFPOINTER:	DW	0000
+
+ACTIVEDMA:	DW	0000
+
+CURMEMIDX:	DB	0
+
+BNKXDOSHLWORD:	DW	0000
+
+MASTERFCB:	DB	0,0,0,0
+L0480:	DB	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+	DB	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+
+
+LOCALBUFFER:	DB	0,0,0,0
+
+DISKVECTOR0:	DB	0,0,0,0,0,0,0,0,0,0,0,0
+
+L04B0:	DB	0,0,0
+
+L04B3:	DB	16h,24h,85h,85h,26h,24h,24h,16h,26h,0,0,0,0
+L04C0:	DB	0,0,26h,0,0,24,24h,14h,14h,0,0,0,24h,24h,26h,26h
+L04D0:	DB	0,0,40h,4,0,0,0,6,0,26,6,4,14h,04,14	
+
+
+
+;********************************************************
+;              GET PROCESS DMA POINTER
+;********************************************************
+
+
+GETDMAPOINTER:
+	CALL	GETREADYLISTROOT
+
+	LD	DE,14h
+	ADD	HL,DE
+	RET
+
+
+;********************************************************
+;                   GET ACTIVE DMA
+;********************************************************
+
+GETACTIVEDMA:
+	CALL	GETDMAPOINTER
+
+	LD	E,(HL)
+	INC	HL
+	LD	D,(HL)
+	EX	DE,HL
+	LD	(ACTIVEDMA),HL
+	RET
+
+
+;********************************************************
+;                TEST AND WRITE ENTRY
+;********************************************************
+
+TESTANDWRITE:
+	LD	(DISKFUNCTION),A
+	CALL	GETACTIVEDMA
+
+	LD	(ACTIVEDMAADD),HL
+	CALL	GETPDEXTENSION
+
+	LD	A,(HL)
+	LD	(SAVEDPDEXTENTION),A
+	LD	HL,GETDMAORFCBTOFIN
+
+	PUSH	HL
+	PUSH	BC
+
+	CALL	GETRANRECCOUNTS
+
+	CALL	GETANDSAVEDMAFCB
+
+	POP	AF
+	OR	A
+	JP	Z,FINISHWRITE
+
+	JP	DOMULTISECTOROP
+
+
+SAVEDPDEXTENTION:
+	DB	0
+
+DISKFUNCTION:
+	DB	0
+
+L0517:	DB	0,0,0
+
+SAVEDMAORFCB:
+	DB	0,0
+
+ACTIVEDMAADD:
+	DB	0,0
+
+
+;********************************************************
+;        GET DISK FUNCTION FOR FCB OPERATION
+;********************************************************
+
+GETDSKFCNANDFCB:	
+
+	LD	A,(DISKFUNCTION)
+	LD	C,A
+
+
+;********************************************************
+;           MASTER FCB ADDRESS TO BNKXIOS
+;********************************************************
+
+MASTFCBTOBNKXIOS:
+	LD	DE,MASTERFCB
+	CALL	GOBNKXDOS
+
+	LD	A,(BNKXDOSHLWORD)
+	RET	
+
+
+;********************************************************
+;                 ADVANCE DMA ADDRESS
+;********************************************************
+
+ADVANCEDMA:	
+	LD	HL,(ACTIVEDMAADD)
+	LD	DE,80h
+	ADD	HL,DE
+	LD	(ACTIVEDMAADD),HL
+
+
+;********************************************************
+;                  UPDATE DMA ADDRESS
+;********************************************************
+
+UPDATEDMA:
+	PUSH	HL
+	CALL	GETDMAPOINTER
+
+	POP	DE
+	LD	(HL),E
+	INC	HL
+	LD	(HL),D
+	RET
+
+
+;********************************************************
+;              GET AND SAVE DMA OR FCB
+;********************************************************
+
+GETANDSAVEDMAFCB:
+	LD	HL,(ACTIVEDMAADD)	
+	LD	(SAVEDMAORFCB),HL	
+	RET
+
+
+;********************************************************
+;                GET SAVED DMA ADDRESS
+;********************************************************
+
+GETSAVEDDMA:
+	LD	HL,(SAVEDMAORFCB)
+	JP	UPDATEDMA
+
+
+;********************************************************
+;            LOAD HL AND UPDATE COUNTER
+;********************************************************
+
+HLUPDATECOUNTR:
+	LD	HL,(BNKXDOSHLWORD)	
+
+
+;********************************************************
+;                 UPDATE COUNTER
+;********************************************************
+
+UPDATECOUNTR:
+
+	LD	A,(SAVEDPDEXTENTION)
+	POP	BC
+	SUB	B
+	ADD	A,A	;*2
+	ADD	A,A	;*4
+	ADD	A,A	;*8
+	ADD	A,A	;*16
+	OR	H
+	LD	H,A
+	RET
+
+
+;********************************************************
+;      GET DMA OR FCB AND GO FINISH FUNCTION
+;********************************************************
+
+GETDMAORFCBTOFIN:	
+	LD	(BNKXDOSHLWORD),HL
+	LD	A,(DISKFUNCTION)
+	CP	21h
+	CALL	NC,RANCOUNTMOVE
+
+	CALL	GETSAVEDDMA
+
+	JP	DOMOVEORQUEUE
+
+
+;********************************************************
+;             TEST RANDOM RECORD COUNTERS
+;********************************************************
+
+TESTRANRECCOUNTR:
+	CALL	RANRECORD0
+
+	INC	(HL)
+	RET	NZ
+
+	INC	HL
+	INC	(HL)
+	RET	NZ
+
+	INC	HL
+	INC	(HL)
+	RET
+
+
+;********************************************************
+;            GET RANDOM RECORD COUNTERS
+;********************************************************
+
+GETRANRECCOUNTS:
+	CALL	RANCOUNTANDBUF
+	EX	DE,HL
+
+RANPREMOVE:
+	LD	B,3
+	JP	MOVEBLOCK
+
+
+;********************************************************
+;         GET RANDOM RECORD POINTERS AND BUFFER
+;********************************************************
+
+RANCOUNTANDBUF:
+	CALL	RANRECORD0
+
+	LD	DE,L0517
+	RET
+
+
+;********************************************************
+;          GET RANDOM COUNTER AND DO MOVE  
+;********************************************************
+
+RANCOUNTMOVE:
+	CALL	RANCOUNTANDBUF
+
+	JP	RANPREMOVE
+
+
+;********************************************************
+;               FINISH WRITE OPERATION
+;********************************************************
+
+FINISHWRITE:
+	LD	HL,(DIRBUFFPOINTER)
+	EX	DE,HL				;HL <> DE	
+	LD	C,26				;1Ah  SET DMA
+	CALL	GOBNKXDOS
+
+	LD	A,(SAVEDPDEXTENTION)
+
+FINISHWRTLOOP:	
+
+	PUSH	AF				;SAVE PD EXTENSION
+	LD	C,33				;21h  READ RANDOM
+	CALL	MASTFCBTOBNKXIOS
+
+	OR	A
+	JP	NZ,HLUPDATECOUNTR
+
+	CALL	TESTDIRBUFANDRAM
+
+	CALL	TESTRANRECCOUNTR
+
+	LD	DE,0080h	
+	LD	HL,(ACTIVEDMAADD)
+	ADD	HL,DE
+	LD	(ACTIVEDMAADD),HL
+
+	POP	AF
+	DEC	A
+	JP	NZ,FINISHWRTLOOP
+
+	CALL	UPDATEDMA
+
+	CALL	RANCOUNTMOVE
+
+	LD	A,22h	
+	LD	(DISKFUNCTION),A
+
+
+;********************************************************
+;            DO MULTI SECTOR OPERATION
+;********************************************************
+
+DOMULTISECTOROP:
+	LD	A,(SAVEDPDEXTENTION)
+
+
+;********************************************************
+;              MUTLTI SECTOR OPERATION
+;********************************************************
+
+MULTISECTOROP:
+	PUSH	AF
+	CALL	GETDSKFCNANDFCB
+
+	OR	A
+	JP	NZ,HLUPDATECOUNTR
+
+	LD	A,(DISKFUNCTION)
+	CP	21h				;!	
+	CALL	NC,TESTRANRECCOUNTR
+
+	CALL	ADVANCEDMA
+
+	POP	AF
+	DEC	A
+	JP	NZ,MULTISECTOROP
+
+	LD	HL,0000
+	RET
+
+
+;********************************************************
+;          TEST DIRECTORY BUFFER WITH MEMORY
+;********************************************************
+
+TESTDIRBUFANDRAM:
+	LD	HL,(ACTIVEDMAADD)
+	EX	DE,HL
+	LD	HL,(DIRBUFFPOINTER)
+	LD	C,80h
+	CALL	COMPAREBUFFERS
+
+	RET	Z
+
+	POP	HL
+	LD	HL,0007
+	JP	UPDATECOUNTR
+
+
+;********************************************************
+;             COMPARE TWO BUFFERS
+;********************************************************
+
+COMPAREBUFFERS:
+	LD	A,(DE)
+	CP	(HL)
+	RET	NZ
+
+	INC	HL
+	INC	DE
+	DEC	C
+	RET	Z
+
+	JP	COMPAREBUFFERS
+
+
+;********************************************************
+;          INDEX TO RANDOM RECORD ZERO COUNTER
+;********************************************************
+
+RANRECORD0:
+	LD	HL,MASTERFCB
+	LD	DE,21h
+	ADD	HL,DE
+	RET	
+
+
+;********************************************************
+;                 CHAIN TO PROGRAM
+;********************************************************
+
+CHAIN:	CALL	GETMEMIDX
+
+	LD	HL,(READYROOT)			;GET READY LIST ROOT
+	LD	BC,0091h			;145
+	ADD	HL,BC
+	ADD	A,A
+	ADD	A,A
+	LD	E,A
+	LD	D,0
+	ADD	HL,DE
+	LD	H,(HL)
+	LD	L,5Ch
+	PUSH	HL
+	INC	HL
+	LD	C,8
+	LD	DE,CLI				;POINT TO cli
+
+CLILOOP:	
+	LD	A,(DE)
+	LD	(HL),A
+	INC	DE
+	INC	HL
+	DEC	C
+	JP	NZ,CLILOOP
+
+	LD	(HL),0
+	CALL	GETREADYLISTROOT
+
+	LD	BC,0008				;POINT TO NAME(2)
+	ADD	HL,BC
+	LD	A,(HL)
+	OR	A,80h				;SET FOR STACK SWAP
+	LD	(HL),A
+	LD	BC,6				;POINT CON/LIST #
+	ADD	HL,BC
+	LD	A,(HL)				;INTO ACC
+	POP	DE				;RECOVER DE
+	
+	PUSH	DE				;RE-SAVE
+	LD	(DE),A				;PUT CON/LIST THERE
+	LD	E,7Dh
+	LD	(DE),A
+	LD	BC,0008				POINT USER DISK CODE
+	ADD	HL,BC
+	DEC	DE
+	LD	A,(HL)				;GET INTO ACC
+	LD	(DE),A				;PUT IN PLACE
+	INC	DE
+	INC	DE
+	XOR	A
+	LD	(DE),A
+	INC	DE
+	CALL	GETMEMIDX
+
+	LD	(DE),A
+	LD	C,95h				;ASSIGN CONSOLE
+	POP	DE
+	PUSH	DE
+	CALL.IL		Xdos.ADL
+
+	LD	C,91h				;SET PRIORITY
+	LD	E,0				;HIGHEST
+	CALL.IL		Xdos.ADL
+
+	LD	C,96h				;SEND CLI COMMAND
+	POP	DE
+	LD	E,7Ch
+	CALL.IL		Xdos.ADL
+
+	LD	C,8Fh				;TERMINATE OLD PROCESS
+	LD	DE,0FF00h
+	JP	XDOS
+
+
+
+CLI:	DB	'cli     '
+
+
+
+;********************************************************
+;                DO UNIT RECORD I/O
+;********************************************************
+
+DOUNITIO:
+	LD	A,C
+	LD	C,E
+	LD	B,D
+	LD	HL,UNITJUMPTABLE
+	LD	E,A
+	LD	D,0
+	ADD	HL,DE
+	ADD	HL,DE
+	LD	E,(HL)
+	INC	HL
+	LD	D,(HL)
+	EX	DE,HL
+	JP	(HL)
+
+
+;********************************************************
+;                   BDOS JUMP TABLE 1
+;********************************************************
+
+
+UNITJUMPTABLE:
+	DW	START0 +0C00h			;SYSTEM RESET		
+	DW	BDOSCONIN			;CONSOLE INPUT
+	DW	BDOSCONOUT			;CONSOLE OUTPUT
+	DW	RAWCONIN			;RAW CONSOLE INPUT
+	DW	RAWCONOUT			;RAW CONSOLE OUTPUT
+	DW	LISTOUT				;LIST OUTPUT
+	DW	DIRECTCONIO			;DIRECT CONSOLE I/O
+	DW	GETIOBYTE			;GET I/O BYTE
+	DW	SETIOBYTE			;SET I/O BYTE
+	DW	PRINTSTRING			;PRINT STRING
+	DW	READCONSBUFFER			;READ CONSOLE BUFFER
+	DW	GETCONSTATUS			;GET CONSOLE STATUS
+
+
+
+;********************************************************
+;                 BDOS CONSOLE INPUT
+;********************************************************
+
+BDOSCONIN:
+	CALL	FIRSTCONTROLTEST		;GET BYTE AND TEST
+	
+	LD	L,A	
+	RET	
+
+
+;********************************************************
+;                 BDOS CONSOLE OUTPUT
+;********************************************************
+
+BDOSCONOUT:
+	CALL	CONISBDOS
+
+	JP	TESTIO
+
+
+
+;********************************************************
+;                 RAW CONSOLE INPUT
+;********************************************************
+
+RAWCONIN:
+	CALL	CONISDIRECT
+
+	JP	DOCONIN
+
+
+;********************************************************
+;                RAW CONSOLE OUTPUT
+;********************************************************
+
+RAWCONOUT:
+	CALL	CONISDIRECT
+	
+	CALL.IL		ConsoleOutputADL
+	
+	RET
+
+
+;********************************************************
+;                    LIST OUTPUT
+;********************************************************
+
+LISTOUT:	XIOS List Output will be selecting the correct serial port asigned and using XIOS ConOut
+	RET
+	
+	
+	CALL	GETLISTNUMBER
+	JP	Z,XIOSLIST
+
+	PUSH	BC
+	PUSH	DE
+	LD	C,9Eh				;ATTACH LIST
+	CALL.IL		Xdos.ADL
+
+	POP	DE
+	POP	BC
+	JP	XIOSLIST
+
+
+;********************************************************
+;                DIRECT CONSOLE I/O
+;********************************************************
+
+DIRECTCONIO:
+	CALL	CONISDIRECT
+
+	LD	A,C
+	INC	A
+	JP	Z,CONINORSTATUS
+
+	INC	A
+	JP	Z,GETSTATUS
+
+	INC	A
+	JP	Z,DOCONIN
+
+	CALL.IL		ConsoleOutputADL
+
+	RET
+;********************************************************
+;             GET CONSOLE INPUT OR STATUS
+;********************************************************
+
+CONINORSTATUS:
+	PUSH	DE
+	CALL	TRYSTATUS
+	POP	DE
+	OR	A
+	JP	NZ,DOCONIN
+
+	LD	C,8Eh			;DISPATCH FUNCTION
+	CALL.IL		Xdos.ADL
+	XOR	A
+	LD	L,A
+	RET
+
+
+;********************************************************
+;                 GET CONSOLE STATUS
+;********************************************************
+
+GETSTATUS:
+	CALL	TRYSTATUS
+	LD	L,A
+	RET
+
+
+;********************************************************
+;                TRY DIRECT CONSOLE INPUT
+;********************************************************
+
+DOCONIN:
+	LD	HL,IOTABLE3
+	CALL	INDEXONDTOBYTE
+
+	LD	A,(HL)
+	LD	(HL),0
+	OR	A
+	CALL.IL		Z,ConsoleInputADL
+
+	LD	L,A
+	RET
+
+
+;********************************************************
+;                    GET I/O BYTE
+;********************************************************
+
+GETIOBYTE:	
+
+	XOR	A	
+	LD	L,A	
+	RET	
+
+
+;********************************************************
+;                    PRINT STRING
+;********************************************************
+
+PRINTSTRING:
+	CALL	CONISBDOS
+	JP	PRINTOUTSTRING
+
+
+;********************************************************
+;                READ CONSOLE BUFFER
+;********************************************************
+
+READCONSBUFFER:
+	CALL	CONISBDOS
+
+	JP	GETBUFFERINPUT
+
+
+;********************************************************
+;                GET CONSOLE STATUS
+;********************************************************
+
+GETCONSTATUS:
+	CALL	GETNEXTPROCESS
+
+	JP	Z,JUSTCONSTAT
+
+	LD	C,8Eh					;ELSE DO DISPATCH FUNCTION
+	CALL.IL		Xdos.ADL
+
+	XOR	A
+	LD	L,A
+	RET
+
+
+JUSTCONSTAT:
+	CALL	SHOWCONSTAT
+
+	LD	L,A
+
+
+;*******************************************************
+;                  SET I/O BYTE
+;*******************************************************
+
+SETIOBYTE:
+	RET
+
+
+;********************************************************
+;               GET PROCESS LIST NUMBER
+;********************************************************
+
+GETLISTNUMBER:
+	DI
+	CALL	GETREADYLISTROOT			;GET PROCESS
+	EX	DE,HL					;TO DE
+	LD	HL,0Eh					;INDEX TO LIST/CO
+	ADD	HL,DE					;POINT TO IT
+	LD	A,(HL)					;GET IT
+	AND	0F0H					;MASK FOR LIST
+	RRCA						;MOVE TO RIGHT
+	RRCA
+	RRCA
+	RRCA
+	PUSH	AF
+	PUSH	BC
+	
+	LD	BC,0252h
+	JP	CHECKPROCESS
+
+
+;********************************************************
+;               GET NEXT PROCESS LINK
+;********************************************************
+
+
+GETNEXTPROCESS:
+	DI						;MAKE SURE ITS THIS ONE
+	CALL	GETREADYLISTROOT
+
+	EX	DE,HL					;PUT IT INTO DE
+	LD	HL,000Eh				;INDEX FOR CON/LIST BYTE	
+	ADD	HL,DE	
+	LD	A,(HL)					;GET CON/LIST TO ACC
+	AND	0FH					;MASK FOR CONSOLE
+	PUSH	AF
+	PUSH	BC
+	LD	BC,000Fh				;INDEX FOR NEXT PROCESS LIST ROOT
+
+CHECKPROCESS:
+	LD	HL,(READYROOT)				;GET READY LIST ROOT POINTER
+	ADD	HL,BC					;MAKE NEXT PROCESS POINTER
+	ADD	A,A					;CONSOLE *2
+	LD	C,A					;INTO C
+	LD	B,0					;ZERO B
+	ADD	HL,BC					;MAKE POINTER TO PROCESS FOR CONSOLE
+	LD	A,(HL)					;GET FROM MEMORY
+	CP	E					;COMPARE WITH E
+	INC	HL					;POINT NEXT
+	JP	NZ,SETNEXTLINK				;IF NOT SAME GO HERE
+
+	LD	A,(HL)					;GET POINTER HIGH
+	CP	D					;TEST WITH D
+	JP	Z,EXITPROCESSTEST			;IF PROCESS IS THE SAME
+
+
+;********************************************************
+;          SET NEXT LINK IN PROCESS LIST
+;********************************************************
+
+SETNEXTLINK:
+	LD	A,(HL)					;GET HI POINTER TO ACC
+	DEC	HL					;POINT TO LOW POINTER
+	OR	(HL)					;TEST FOR ZERO
+	JP	NZ,EXITPROCESSTEST			;IF  NOT ZERO GO HERE
+
+	LD	(HL),E					;WAS 0 SO PUT LOW TO LOW
+	INC	HL					;POINT HI
+	LD	(HL),D					;PUT HI TO HI
+	XOR	A					;CLEAR ACC AND FLAGS
+
+
+EXITPROCESSTEST:
+	EI						;O.K. TO INTERRUPT
+	POP	BC					;RECOVER FCN
+	POP	DE					;RECOVER POINTER
+	LD	E,0					;SET E TO 0
+	RET	
+
+
+;********************************************************
+;        SET PROCESS WITH BDOS CONSOLE I/O
+;********************************************************
+
+CONISBDOS:
+CONISDIRECT:
+	PUSH	BC	
+	LD	B,80h					;WAS 00H
+
+
+;*********************************************************
+;         SET NAME (0) AND (3) FOR CONSOLE I/O
+;*********************************************************
+
+SETNAME0AND3:
+	CALL	GETREADYLISTROOT
+
+	INC	HL
+	INC	HL
+	INC	HL
+	INC	HL
+	INC	HL
+	INC	HL
+	LD	A,(HL)					;GET NAME(0)
+	AND	0FFh					;WAS 7FH
+	OR	B
+	LD	(HL),A
+	INC	HL
+	INC	HL
+	INC	HL
+	LD	A,(HL)					;GET NAME(3)
+	AND	0FFH					;WAS 7FH
+	OR	B
+	LD	(HL),A
+	POP	BC
+	CALL	GETNEXTPROCESS
+
+	LD	E,0FFh	
+	RET	Z
+
+	PUSH	BC
+	PUSH	DE
+	LD	C,92h					;ATTACH CONSOLE
+	CALL.IL		Xdos.ADL
+
+	POP	DE
+	POP	BC
+	RET
+
+;********************************************************
+;         INDEX ON REG D TO BYTE IN MEMORY (HL)
+;********************************************************
+
+INDEXONDTOBYTE:
+	PUSH	AF
+	LD	A,D
+	ADD	A,L
+	LD	L,A
+	LD	A,00
+	ADC	A,H
+	LD	H,A
+	POP	AF
+	RET
+
+
+;********************************************************
+;                GET CONSOLE STATUS
+;********************************************************
+
+GETXIOSCONSTAT:
+	PUSH	DE
+	
+	CALL.IL		ConsoleOutputADL
+
+	POP	DE
+	RET
+
+
+;********************************************************
+;                  GET KEYBOARD DATA
+;********************************************************
+
+GETKEYBOARD:
+	PUSH	DE
+
+	CALL	GETREADYLISTROOT
+
+	LD	DE,0006					;INDEX TO NAME(0)
+	ADD	HL,DE
+	POP	DE
+	PUSH	DE					;RESAVE DE
+	LD	A,(HL)					;GET NAME80)
+	AND	80h					;TEST FOR DIRECT I/O
+	PUSH	AF					;SAVE SESULT
+	CALL.IL		ConsoleInputADL			;GET BYTE FROM CONSOLE
+
+	LD	B,A					;SAVE IN B
+	POP	AF					;RECOVER MASK RESULT
+	LD	A,B					;BYTE BACK TO ACC
+	
+	POP	DE
+	RET
+
+
+;********************************************************
+;                 PRINT ON XIOS CONSOLE
+;********************************************************
+
+PRINTXIOSCON
+	LD	A,C
+	AND	7Fh
+	LD	C,A
+	PUSH	DE
+	CALL.IL		ConsoleOutputADL
+
+	POP	DE
+	RET
+
+
+;********************************************************
+;                 TEST PENDING INPUT
+;********************************************************
+
+TESTPENDINGINPUT:
+	CALL	CONISBDOS
+
+	LD	HL,IOTABLE3
+	CALL	INDEXONDTOBYTE
+
+	LD	A,(HL)
+	LD	(HL),00
+	OR	A
+	RET	NZ
+
+	CALL	CONTROLSCHECK
+
+	JP	TESTPENDINGINPUT
+
+
+;********************************************************
+;        BDOS CONSOLE INPUT CONTROL TEST
+;********************************************************
+
+FIRSTCONTROLTEST:
+	CALL	TESTPENDINGINPUT
+
+	CALL	TESTCONTROLS
+
+	RET	C
+
+	PUSH	AF
+
+	LD	C,A
+	CALL	TESTIO
+
+	POP	AF
+	RET
+
+
+;********************************************************
+;               TEST CONTROL CHARACTERS
+;********************************************************
+
+TESTCONTROLS:
+	CP	A,' '
+	RET	NC
+
+	CP	A,CR
+	RET	Z
+
+	CP	A,3
+	RET	Z
+
+	LD	A,BS
+	CP	A,BS
+	RET
+
+
+;********************************************************
+;                SET CONSOLE STATUS 
+;********************************************************
+
+SHOWCONSTAT:
+	CALL	GETXIOSCONSTAT
+	AND	1
+	LD	HL,IOTABLE3
+	CALL	INDEXONDTOBYTE
+
+	JP	NZ,ZEROMEMATHL
+	LD	A,(HL)
+	OR	A
+	RET	Z
+
+	JP	SETACCTO1
+
+
+;********************************************************
+;                 ZERO MEMORY AT (HL)
+;********************************************************
+
+ZEROMEMATHL:
+	LD	(HL),0
+
+
+;********************************************************
+;                  CONTROL S CHECK
+;********************************************************
+
+CONTROLSCHECK:
+	CALL	GETKEYBOARD
+
+	JP	WRITEBYTETORAM
+
+
+;********************************************************
+;                    RESUME OUTPUT
+;********************************************************
+
+RESUMEOUTPUT:
+
+	XOR	A
+	RET
+
+
+;********************************************************
+;        PRINT PROCESS NAME & CR,LF ON CONSOLE
+;********************************************************
+
+NAMECRLF:
+PRINTCRLF:
+	XOR	A
+	RET
+
+
+;********************************************************
+;                 PUT BYTE IN RAM
+;********************************************************
+
+WRITEBYTETORAM:
+	LD	HL,IOTABLE3
+	CALL	INDEXONDTOBYTE
+	LD	(HL),A
+
+
+;********************************************************
+;                 SET ACCUMULATOR TO 1
+;********************************************************
+
+SETACCTO1:
+	LD	A,1
+	RET
+
+
+;********************************************************
+;    TEST I/O FOR K.B. OR CONSOLE AND GET/SEND BYTE
+;********************************************************
+
+TESTIO:
+	LD	HL,IOTABLE0
+	CALL	INDEXONDTOBYTE
+
+	LD	A,(HL)					;GET BYTE FROM RAM
+	OR	A					;TEST ZERO
+	JP	NZ,GETFROMRAM				;MUST BE AN INPUT BYTE
+
+	PUSH	BC
+	CALL	PRINTXIOSCON				;OUTPUT TO SCREEN
+
+	POP	BC
+
+
+GETFROMRAM:
+	LD	A,C					;GET BYTE TO A
+	LD	HL,IOTABLE2				;I/O COUNTER BYTE
+	CALL	INDEXONDTOBYTE
+	INC	(HL)					;NEXT BYTE TO GET
+	CP	' '					;TEST FOR CONTROLS	
+	RET	NC					;DISPALYABLE BYTE
+	DEC	(HL)					;MAY BE END
+	LD	A,(HL)
+	OR	A					;TEST ZERO
+	RET	Z
+	
+	LD	A,C					;GET CONTROL BYTE
+	CP	CR					;JUST IN CASE
+	RET	Z
+
+	CP	3					;ALLOW ABORT
+	RET	Z
+	
+	LD	A,BS					;MAKE THE REST A BACKSPACE
+	CP	BS
+	DEC	(HL)
+	RET
+
+
+;********************************************************
+;                 PRINT CR,LF PLUS.....
+;********************************************************
+
+CRLFPLUS:
+	LD	C,CR
+	CALL	TESTIO
+
+	LD	C,LF
+	JP	TESTIO
+
+
+
+;********************************************************
+;              PRINT OUT STRING UNTIL $
+;********************************************************
+
+PRINTOUTSTRING:	
+	LD	A,(BC)					;GET BYTE
+	CP	A,'$'					;TEST IF END
+	RET	Z					;IF SO RETURN
+	
+	
+	INC	BC					;ELSE POINT NEXT
+	PUSH	BC					;AND SAVE POINTER	
+	LD	C,A					;INTO C FOR PRINT
+	CALL	TESTIO					;GO PRINT
+	POP	BC					;RECOVER POINTER	
+	JP	PRINTOUTSTRING
+
+
+;********************************************************
+;       RE-ENTER CONSOLE INPUT BUFFER ROUTINE
+;********************************************************
+
+REENTERINPUT:	
+	POP	BC
+
+
+;********************************************************
+;                 GET CONSOLE INPUT BUFFER
+;********************************************************
+
+GETBUFFERINPUT:
+	PUSH	BC
+	CALL	GETIOINDEX2
+
+	LD	HL,IOTABLE1
+	CALL	INDEXONDTOBYTE
+
+	LD	(HL),A
+	LD	H,B
+	LD	L,C
+	LD	C,(HL)
+	INC	HL
+	PUSH	HL
+	LD	B,00
+
+CONTINUEINPUT:	
+	PUSH	BC
+	PUSH	HL
+
+GETNEXTCHAR:						;GET NEXT K.B. BYTE
+
+	CALL	TESTPENDINGINPUT
+	
+	AND	7Fh
+	POP	HL
+	POP	BC
+	CP	A,' '
+	JP	NC,UPDATEBUFFER
+
+	CP	A,CR
+	JP	Z,SETENDOFLINE
+
+BACKSPACE:
+	LD	A,B
+	OR	A,A
+	JP	Z,CONTINUEINPUT
+
+	DEC	B
+	DEC	HL
+	LD	A,BS
+	JP	FINISHUPDATE
+
+
+;********************************************************
+;                 UPDATE INPUT BUFFER
+;********************************************************
+
+UPDATEBUFFER:
+	INC	HL
+	LD	(HL),A
+	INC	B
+
+FINISHUPDATE:
+	PUSH	BC
+	PUSH	HL
+	LD	C,A
+
+;	CALL	SHOWCONTROLS
+
+	CALL	TESTIO
+
+	POP	HL
+	POP	BC
+	LD	A,B
+	CP	A,C
+	JP	C,CONTINUEINPUT
+
+
+;********************************************************
+;                    SET END OF LINE
+;********************************************************
+
+SETENDOFLINE:
+	POP	HL
+	LD	(HL),B
+	POP	HL
+	LD	C,CR
+	JP	TESTIO
+
+
+;********************************************************
+;                GET IO INDEX TABLE 2
+;********************************************************
+
+GETIOINDEX2:
+	LD	HL,IOTABLE2
+	CALL	INDEXONDTOBYTE
+	LD	A,(HL)
+	RET
+
+
+
+IOTABLE0:	DB	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+
+IOTABLE1:	DB	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+
+IOTABLE2:	DB	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+
+IOTABLE3:	DB	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+
+IOTABLE4:	DB	0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+
+FLAG0:		DB	0
+		DB	0,0,0
+
+
+;********************************************************
+;               GET PROCESS AND MESSAGE
+;********************************************************
+
+GETPROCESSMESS:
+	PUSH	BC
+	CALL	GETNEXTPROCESS
+
+	POP	BC
+	RET
+
+
+;********************************************************
+;              GET NEXT PROCESS AND CR,LF
+;********************************************************
+
+GETPROCESSCRLF:
+	CALL	GETNEXTPROCESS
+
+	JP	Z,PRINTCRLF
+
+	RET	
+
+
+;********************************************************
+;                 TRY CONSOLE STATUS
+;********************************************************
+
+TRYSTATUS:
+	LD	HL,IOTABLE3
+	CALL	INDEXONDTOBYTE
+
+	LD	A,(HL)
+	OR	A
+	RET	NZ
+	
+	CALL.IL		ConsoleOutputADL
+
+	RET
+
+
+
+;	ORG	START0+0BFFH	
+
+	DB	0	
+
+
+	END

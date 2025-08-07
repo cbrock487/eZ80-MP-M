@@ -1,0 +1,356 @@
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   1
+
+
+PC     Object              I  Line    Source 
+                           A     1    		title	"XDC	-- XIOS disk configuration tables"
+                           A     2    
+                           A     5    	list
+                           A     6    
+                           A     7    ;	These are the XIOS Index register accessed Disk Variables. Looked up when SelectDisk is CALLed.
+                           A     8    
+                           A     9    
+                           A    10    	segment		System_Bank
+                           A    11    
+                           A    12    	.assume		ADL = 1
+                           A    13    
+                           A    14    	public		XDVa
+                           A    15    
+C076B3 0DF2C0              A    16    XDVa:		dw24		DPHa
+C076B6 FFFFFF              A    17    		dw24		-1					;CurrentReadSector
+C076B9 FFFFFF              A    18    		dw24		-1					;CurrentWriteSector
+C076BC 0000B8              A    19    		dw24		FlashBuffBase				;ReadBuffer location
+C076BF 0008B8              A    20    		dw24		FlashBuffBase +(1 *FlashBuffSize)	;WriteBuffer location
+C076C2 000000              A    21    		dw24		DriveSize *0
+C076C5 00                  A    22    		db		00					;WrBufActive
+C076C6 FF                  A    23    		db		%FF					;WrBufTimer FF=inactive
+                           A    24    
+C076C7 1DF2C0              A    25    XDVb:		dw24		DPHb
+C076CA FFFFFF              A    26    		dw24		-1
+C076CD FFFFFF              A    27    		dw24		-1
+C076D0 0010B8              A    28    		dw24		FlashBuffBase +(2 *FlashBuffSize)
+C076D3 0018B8              A    29    		dw24		FlashBuffBase +(3 *FlashBuffSize)
+C076D6 FEFF01              A    30    		dw24		DriveSize *1
+C076D9 00                  A    31    		db		00
+C076DA FF                  A    32    		db		%FF
+                           A    33    
+C076DB 2DF2C0              A    34    XDVc:		dw24		DPHc
+C076DE FFFFFF              A    35    		dw24		-1
+C076E1 FFFFFF              A    36    		dw24		-1
+C076E4 0020B8              A    37    		dw24		FlashBuffBase +(4 *FlashBuffSize)
+C076E7 0028B8              A    38    		dw24		FlashBuffBase +(5 *FlashBuffSize)
+C076EA FCFF03              A    39    		dw24		DriveSize *2
+C076ED 00                  A    40    		db		00
+C076EE FF                  A    41    		db		%FF
+                           A    42    
+                           A    43    
+C076EF 3DF2C0              A    44    XDVd:		dw24		DPHd
+C076F2 FFFFFF              A    45    		dw24		-1
+C076F5 FFFFFF              A    46    		dw24		-1
+C076F8 0030B8              A    47    		dw24		FlashBuffBase +(6 *FlashBuffSize)
+C076FB 0038B8              A    48    		dw24		FlashBuffBase +(7 *FlashBuffSize)
+C076FE FAFF05              A    49    		dw24		DriveSize *3
+C07701 00                  A    50    		db		00
+C07702 FF                  A    51    		db		%FF
+                           A    52    
+C07703 4DF2C0              A    53    XDVe:		dw24		DPHe
+C07706 FFFFFF              A    54    		dw24		-1
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   2
+
+                                               XDC	-- XIOS disk configuration tables
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdc.asm
+C07709 FFFFFF              A    55    		dw24		-1
+C0770C 0040B8              A    56    		dw24		FlashBuffBase +(8 *FlashBuffSize)
+C0770F 0048B8              A    57    		dw24		FlashBuffBase +(9 *FlashBuffSize)
+C07712 F8FF07              A    58    		dw24		DriveSize *4
+C07715 00                  A    59    		db		00
+C07716 FF                  A    60    		db		%FF
+                           A    61    
+C07717 5DF2C0              A    62    XDVf:		dw24		DPHf
+C0771A FFFFFF              A    63    		dw24		-1
+C0771D FFFFFF              A    64    		dw24		-1
+C07720 0050B8              A    65    		dw24		FlashBuffBase +(10 *FlashBuffSize)
+C07723 0058B8              A    66    		dw24		FlashBuffBase +(11 *FlashBuffSize)
+C07726 F6FF09              A    67    		dw24		DriveSize *5
+C07729 00                  A    68    		db		00
+C0772A FF                  A    69    		db		%FF
+                           A    70    
+C0772B 6DF2C0              A    71    XDVg:		dw24		DPHg
+C0772E FFFFFF              A    72    		dw24		-1
+C07731 FFFFFF              A    73    		dw24		-1
+C07734 0060B8              A    74    		dw24		FlashBuffBase +(12 *FlashBuffSize)
+C07737 0068B8              A    75    		dw24		FlashBuffBase +(13 *FlashBuffSize)
+C0773A F4FF0B              A    76    		dw24		DriveSize *6
+C0773D 00                  A    77    		db		00
+C0773E FF                  A    78    		db		%FF
+                           A    79    
+C0773F 7DF2C0              A    80    XDVh:		dw24		DPHh
+C07742 FFFFFF              A    81    		dw24		-1
+C07745 FFFFFF              A    82    		dw24		-1
+C07748 0070B8              A    83    		dw24		FlashBuffBase +(14 *FlashBuffSize)
+C0774B 0078B8              A    84    		dw24		FlashBuffBase +(15 *FlashBuffSize)
+C0774E F2FF0D              A    85    		dw24		DriveSize *7
+C07751 00                  A    86    		db		00
+C07752 FF                  A    87    		db		%FF
+                           A    88    
+C07753 8DF2C0              A    89    XDVi:		dw24		DPHi
+C07756 FFFFFF              A    90    		dw24		-1
+C07759 FFFFFF              A    91    		dw24		-1
+C0775C 0080B8              A    92    		dw24		FlashBuffBase +(16 *FlashBuffSize)
+C0775F 0088B8              A    93    		dw24		FlashBuffBase +(17 *FlashBuffSize)
+C07762 F0FF0F              A    94    		dw24		DriveSize *8
+C07765 00                  A    95    		db		00
+C07766 FF                  A    96    		db		%FF
+                           A    97    
+C07767 9DF2C0              A    98    XDVj:		dw24		DPHj
+C0776A FFFFFF              A    99    		dw24		-1
+C0776D FFFFFF              A   100    		dw24		-1
+C07770 0090B8              A   101    		dw24		FlashBuffBase +(18 *FlashBuffSize)
+C07773 0098B8              A   102    		dw24		FlashBuffBase +(19 *FlashBuffSize)
+C07776 EEFF11              A   103    		dw24		DriveSize *9
+C07779 00                  A   104    		db		00
+C0777A FF                  A   105    		db		%FF
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   3
+
+                                               XDC	-- XIOS disk configuration tables
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdc.asm
+                           A   106    
+C0777B ADF2C0              A   107    XDVk:		dw24		DPHk
+C0777E FFFFFF              A   108    		dw24		-1
+C07781 FFFFFF              A   109    		dw24		-1
+C07784 00A0B8              A   110    		dw24		FlashBuffBase +(20 *FlashBuffSize)
+C07787 00A8B8              A   111    		dw24		FlashBuffBase +(21 *FlashBuffSize)
+C0778A ECFF13              A   112    		dw24		DriveSize *10
+C0778D 00                  A   113    		db		00
+C0778E FF                  A   114    		db		%FF
+                           A   115    
+C0778F BDF2C0              A   116    XDVl:		dw24		DPHl
+C07792 FFFFFF              A   117    		dw24		-1
+C07795 FFFFFF              A   118    		dw24		-1
+C07798 00B0B8              A   119    		dw24		FlashBuffBase +(22 *FlashBuffSize)
+C0779B 00B8B8              A   120    		dw24		FlashBuffBase +(23 *FlashBuffSize)
+C0779E EAFF15              A   121    		dw24		DriveSize *11
+C077A1 00                  A   122    		db		00
+C077A2 FF                  A   123    		db		%FF
+                           A   124    
+C077A3 CDF2C0              A   125    XDVm:		dw24		DPHm
+C077A6 FFFFFF              A   126    		dw24		-1
+C077A9 FFFFFF              A   127    		dw24		-1
+C077AC 00C0B8              A   128    		dw24		FlashBuffBase +(24 *FlashBuffSize)
+C077AF 00C8B8              A   129    		dw24		FlashBuffBase +(25 *FlashBuffSize)
+C077B2 E8FF17              A   130    		dw24		DriveSize *12
+C077B5 00                  A   131    		db		00
+C077B6 FF                  A   132    		db		%FF
+                           A   133    
+C077B7 DDF2C0              A   134    XDVn:		dw24		DPHn
+C077BA FFFFFF              A   135    		dw24		-1
+C077BD FFFFFF              A   136    		dw24		-1
+C077C0 00D0B8              A   137    		dw24		FlashBuffBase +(26 *FlashBuffSize)
+C077C3 00D8B8              A   138    		dw24		FlashBuffBase +(27 *FlashBuffSize)
+C077C6 E6FF19              A   139    		dw24		DriveSize *13
+C077C9 00                  A   140    		db		00
+C077CA FF                  A   141    		db		%FF
+                           A   142    
+C077CB EDF2C0              A   143    XDVo:		dw24		DPHo
+C077CE FFFFFF              A   144    		dw24		-1
+C077D1 FFFFFF              A   145    		dw24		-1
+C077D4 00E0B8              A   146    		dw24		FlashBuffBase +(28 *FlashBuffSize)
+C077D7 00E8B8              A   147    		dw24		FlashBuffBase +(29 *FlashBuffSize)
+C077DA E4FF1B              A   148    		dw24		DriveSize *14
+C077DD 00                  A   149    		db		00
+C077DE FF                  A   150    		db		%FF
+                           A   151    
+C077DF FDF2C0              A   152    XDVp:		dw24		DPHp
+C077E2 FFFFFF              A   153    		dw24		-1
+C077E5 FFFFFF              A   154    		dw24		-1
+C077E8 00F0B8              A   155    		dw24		FlashBuffBase +(30 *FlashBuffSize)
+C077EB 00F8B8              A   156    		dw24		FlashBuffBase +(31 *FlashBuffSize)
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   4
+
+                                               XDC	-- XIOS disk configuration tables
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdc.asm
+C077EE E2FF1D              A   157    		dw24		DriveSize *15
+C077F1 00                  A   158    		db		00
+C077F2 FF                  A   159    		db		%FF
+                           A   160    
+                           A   161    
+                           A   162    ;	BNKBDOS uses these buffers called Allocation Vectors. These have to be referenced in Z80 mode.
+                           A   163    
+                           A   164    	.assume		ADL = 0
+                           A   165    
+C077F3                     A   166    ALVa:		ds		1024
+C07BF3                     A   167    ALVb:		ds		1024
+C07FF3                     A   168    ALVc:		ds		1024
+C083F3                     A   169    ALVd:		ds		1024
+C087F3                     A   170    ALVe:		ds		1024
+C08BF3                     A   171    ALVf:		ds		1024
+C08FF3                     A   172    ALVg:		ds		1024
+C093F3                     A   173    ALVh:		ds		1024
+C097F3                     A   174    ALVi:		ds		1024
+C09BF3                     A   175    ALVj:		ds		1024
+C09FF3                     A   176    ALVk:		ds		1024
+C0A3F3                     A   177    ALVl:		ds		1024
+C0A7F3                     A   178    ALVm:		ds		1024
+C0ABF3                     A   179    ALVn:		ds		1024
+C0AFF3                     A   180    ALVo:		ds		1024
+C0B3F3                     A   181    ALVp:		ds		1024
+                           A   182    
+                           A   183    
+                           A   184    
+                           A   185    ;	These are in Common memory and care must be taken to make sure they are always refenced in Z80 
+                           A   186    
+                           A   187    	segment		Common_Bank
+                           A   188    
+C0F20D 0000                A   189    DPHa:		dw		0000		;XLT
+C0F20F                     A   190    		ds		6		;scratch for BNKBDOS
+C0F215 1DF3                A   191    		dw		DirBuf
+C0F217 0DF3                A   192    		dw		DPBhd
+C0F219 0000                A   193    		dw		0000
+C0F21B F377                A   194    		dw		ALVa
+                           A   195    
+C0F21D 0000                A   196    DPHb:		dw		0000		;XLT
+C0F21F                     A   197    		ds		6		;scratch for BNKBDOS
+C0F225 1DF3                A   198    		dw		DirBuf
+C0F227 0DF3                A   199    		dw		DPBhd
+C0F229 0000                A   200    		dw		0000
+C0F22B F37B                A   201    		dw		ALVb
+                           A   202    
+C0F22D 0000                A   203    DPHc:		dw		0000		;XLT
+C0F22F                     A   204    		ds		6		;scratch for BNKBDOS
+C0F235 1DF3                A   205    		dw		DirBuf
+C0F237 0DF3                A   206    		dw		DPBhd
+C0F239 0000                A   207    		dw		0000
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   5
+
+                                               XDC	-- XIOS disk configuration tables
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdc.asm
+C0F23B F37F                A   208    		dw		ALVc
+                           A   209    
+C0F23D 0000                A   210    DPHd:		dw		0000		;XLT
+C0F23F                     A   211    		ds		6		;scratch for BNKBDOS
+C0F245 1DF3                A   212    		dw		DirBuf
+C0F247 0DF3                A   213    		dw		DPBhd
+C0F249 0000                A   214    		dw		0000
+C0F24B F383                A   215    		dw		ALVd
+                           A   216    
+C0F24D 0000                A   217    DPHe:		dw		0000		;XLT
+C0F24F                     A   218    		ds		6		;scratch for BNKBDOS
+C0F255 1DF3                A   219    		dw		DirBuf
+C0F257 0DF3                A   220    		dw		DPBhd
+C0F259 0000                A   221    		dw		0000
+C0F25B F387                A   222    		dw		ALVe
+                           A   223    
+C0F25D 0000                A   224    DPHf:		dw		0000		;XLT
+C0F25F                     A   225    		ds		6		;scratch for BNKBDOS
+C0F265 1DF3                A   226    		dw		DirBuf
+C0F267 0DF3                A   227    		dw		DPBhd
+C0F269 0000                A   228    		dw		0000
+C0F26B F38B                A   229    		dw		ALVf
+                           A   230    
+C0F26D 0000                A   231    DPHg:		dw		0000		;XLT
+C0F26F                     A   232    		ds		6		;scratch for BNKBDOS
+C0F275 1DF3                A   233    		dw		DirBuf
+C0F277 0DF3                A   234    		dw		DPBhd
+C0F279 0000                A   235    		dw		0000
+C0F27B F38F                A   236    		dw		ALVg
+                           A   237    
+C0F27D 0000                A   238    DPHh:		dw		0000		;XLT
+C0F27F                     A   239    		ds		6		;scratch for BNKBDOS
+C0F285 1DF3                A   240    		dw		DirBuf
+C0F287 0DF3                A   241    		dw		DPBhd
+C0F289 0000                A   242    		dw		0000
+C0F28B F393                A   243    		dw		ALVh
+                           A   244    
+C0F28D 0000                A   245    DPHi:		dw		0000		;XLT
+C0F28F                     A   246    		ds		6		;scratch for BNKBDOS
+C0F295 1DF3                A   247    		dw		DirBuf
+C0F297 0DF3                A   248    		dw		DPBhd
+C0F299 0000                A   249    		dw		0000
+C0F29B F397                A   250    		dw		ALVi
+                           A   251    
+C0F29D 0000                A   252    DPHj:		dw		0000		;XLT
+C0F29F                     A   253    		ds		6		;scratch for BNKBDOS
+C0F2A5 1DF3                A   254    		dw		DirBuf
+C0F2A7 0DF3                A   255    		dw		DPBhd
+C0F2A9 0000                A   256    		dw		0000
+C0F2AB F39B                A   257    		dw		ALVj
+                           A   258    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   6
+
+                                               XDC	-- XIOS disk configuration tables
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdc.asm
+C0F2AD 0000                A   259    DPHk:		dw		0000		;XLT
+C0F2AF                     A   260    		ds		6		;scratch for BNKBDOS
+C0F2B5 1DF3                A   261    		dw		DirBuf
+C0F2B7 0DF3                A   262    		dw		DPBhd
+C0F2B9 0000                A   263    		dw		0000
+C0F2BB F39F                A   264    		dw		ALVk
+                           A   265    
+C0F2BD 0000                A   266    DPHl:		dw		0000		;XLT
+C0F2BF                     A   267    		ds		6		;scratch for BNKBDOS
+C0F2C5 1DF3                A   268    		dw		DirBuf
+C0F2C7 0DF3                A   269    		dw		DPBhd
+C0F2C9 0000                A   270    		dw		0000
+C0F2CB F3A3                A   271    		dw		ALVl
+                           A   272    
+C0F2CD 0000                A   273    DPHm:		dw		0000		;XLT
+C0F2CF                     A   274    		ds		6		;scratch for BNKBDOS
+C0F2D5 1DF3                A   275    		dw		DirBuf
+C0F2D7 0DF3                A   276    		dw		DPBhd
+C0F2D9 0000                A   277    		dw		0000
+C0F2DB F3A7                A   278    		dw		ALVm
+                           A   279    
+C0F2DD 0000                A   280    DPHn:		dw		0000		;XLT
+C0F2DF                     A   281    		ds		6		;scratch for BNKBDOS
+C0F2E5 1DF3                A   282    		dw		DirBuf
+C0F2E7 0DF3                A   283    		dw		DPBhd
+C0F2E9 0000                A   284    		dw		0000
+C0F2EB F3AB                A   285    		dw		ALVn
+                           A   286    
+C0F2ED 0000                A   287    DPHo:		dw		0000		;XLT
+C0F2EF                     A   288    		ds		6		;scratch for BNKBDOS
+C0F2F5 1DF3                A   289    		dw		DirBuf
+C0F2F7 0DF3                A   290    		dw		DPBhd
+C0F2F9 0000                A   291    		dw		0000
+C0F2FB F3AF                A   292    		dw		ALVo
+                           A   293    
+C0F2FD 0000                A   294    DPHp:		dw		0000		;XLT
+C0F2FF                     A   295    		ds		6		;scratch for BNKBDOS
+C0F305 1DF3                A   296    		dw		DirBuf
+C0F307 0DF3                A   297    		dw		DPBhd
+C0F309 0000                A   298    		dw		0000
+C0F30B F3B3                A   299    		dw		ALVp
+                           A   300    
+                           A   301    
+                           A   302    ;	make one DPB for all logical hard disk drives		;in common memory
+                           A   303    
+C0F30D F8FF                A   304    DPBhd:		dw		%FFF8		;SPT
+C0F30F 06                  A   305    		db		06		;BSH
+C0F310 3F                  A   306    		db		%3F		;BLM
+C0F311 03                  A   307    		db		03		;EXM
+C0F312 FE1F                A   308    		dw		%1FFE		;DSM
+C0F314 FF0F                A   309    		dw		%0FFF		;DRM
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   7
+
+                                               XDC	-- XIOS disk configuration tables
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xdc.asm
+C0F316 FF                  A   310    		db		%FF		;AL0
+C0F317 FF                  A   311    		db		%FF		;AL1
+C0F318 0080                A   312    		dw		%8000		;CKS
+C0F31A 0000                A   313    		dw		0000		;OFF
+                           A   314    
+                           A   315    	public		DirBuf
+C0F31C                     A   316    DirBuf.24	ds	1
+C0F31D                     A   317    DirBuf:		ds	128
+                           A   318    
+                           A   319    
+
+
+Errors: 0
+Warnings: 0
+Lines Assembled: 959

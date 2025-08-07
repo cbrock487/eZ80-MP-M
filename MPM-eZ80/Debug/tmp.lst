@@ -1,0 +1,1150 @@
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   1
+
+
+PC     Object              I  Line    Source 
+                           A     1    	title	"TMP.ASM	Terminal Message Processor and Submit Processor for MP/M"
+                           A     2    
+                           A     3    ;	the base of SP has been moved down 4 bytes to make room for the three new Drive/User variables.
+                           A     4    ;	Console Data so that the TMP process is re-entrant and provides concurrent processing for all c
+                           A     5    ;	inserted the address of the entry point for the TMP process at the top of Console Data. When th
+                           A     6    ;	SPL points to Console Data + 254.
+                           A     7    
+                           A     8    ;	The DRI version has XDOS dynamically building a Process Descriptor and a Console Data page for 
+                           A     9    ;	specified by GENSYS. Now, at boot time, XDOS CALLs TMPinit here. The pages built at assembly ti
+                           A    10    ;	is CALL XDOS as many times as there are Consoles to create a running process for each console.
+                           A    11    
+                           A    12    
+                           A    13    ;	This re-written version uses IX to point to the Process Descriptor of the specifc Console and t
+                           A    14    ;	exactly half way in the middle of the 256 byte Console Data page so that positioned directly ac
+                           A    15    ;	the entire page.
+                           A    16    
+                           A    19    	list
+       0000000D            A    20    CR		equ	'M' -64
+       0000000A            A    21    LF		equ	'J' -64	
+                           A    22    
+                           A    23    ;Ofs		equ	-(128-67)	;-(128-71) {original}		;Ofs = offset -move IY to exactly in the mi
+                           A    24    
+                           A    25    
+                           A    26    ;	"Pd" = Process Descriptor	"Cd" = Console Data
+                           A    27    
+                           A    28    ;	IX -> to base of Pd		IY -> the middle Console Data for TMP varables stored within
+                           A    29    
+                           A    30    ;	IY is to point at Connsole Data +127
+                           A    31    
+                           A    32    
+       FFFFFF80            A    33    CD_BUF				equ	-128
+       FFFFFF80            A    34    CD_Read_Console_Buffer_mx	equ	-128					;number of characters allocated for this Re
+                           A    35    
+       FFFFFF81            A    36    CD_BUF_1			equ	-127
+       FFFFFF81            A    37    CD_Read_Console_Buffer_nc	equ	-127					;number of characters put into buffer
+                           A    38    
+       FFFFFF82            A    39    CD_BUF_2			equ	-126
+       FFFFFF82            A    40    CD_Read_Console_Buffer_c1	equ	-126					;location of first character in buffer
+                           A    41    
+                           A    42    
+                           A    43    ;	IY points here in the exact middle of the 256 byte page
+                           A    44    
+       00000002            A    45    CD_FCB			equ	2
+       00000003            A    46    CD_FCB_1		equ	CD_FCB +1
+       00000004            A    47    CD_FCB_2		equ	CD_FCB +2
+       0000000D            A    48    CD_FCB_11		equ	CD_FCB +11
+       00000022            A    49    CD_FCB_CR		equ	CD_FCB +32
+                           A    50    
+       00000026            A    51    CD_Submit_Flag		equ	38
+       00000028            A    52    CD_Submit_User		equ	40
+       00000029            A    53    CD_Console		equ	41
+       0000002A            A    54    CD_Tmp_User		equ	42
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   2
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+                           A    55    
+       0000002E            A    56    CD_Pname0		equ	46
+       0000002F            A    57    CD_Pname1		equ	47
+                           A    58    ;CD_Pname9		equ	48
+                           A    59    
+       0000007D            A    60    Drive:			equ	125
+       0000007E            A    61    SecondDigit:		equ	126
+       0000007F            A    62    FirstDigit:		equ	127
+                           A    63    
+                           A    64    
+                           A    65    	external	Xdos.ADL
+                           A    66    	public		TMPbase,Console0_data_base,TMPdBase,TmpPd0,TmpPd2,TmpPd4	;for SystemDataPage
+                           A    67    
+                           A    68    
+                           A    69    ;	XDOS init will CALL Function 144 to create a Tmp process for each of the consoles. Link the Pro
+                           A    70    
+                           A    71    	section		Common_Bank
+                           A    72    
+                           A    73    	.assume 	ADL = ADL_mode
+                           A    74    
+C0F07B                     A    75    TMPdBase:
+C0F07B BEF0                A    76    TmpPd0:			dw		TmpPd1
+C0F07D 00                  A    77    			db		00				;status
+C0F07E C6                  A    78    			db		198				;priority
+C0F07F 5E68                A    79    			dw		Tmp0_SPS_top			;SPS
+C0F081 546D7030 20202020   A    80    			db		'Tmp0    '			;process name
+C0F089 00                  A    81    			db		00				;list/console
+C0F08A 00                  A    82    			db		00				;MemSeg -do not use 255
+C0F08B                     A    83    			ds		2				;DPARAM
+C0F08D                     A    84    			ds		2				;THREAD
+C0F08F 926C                A    85    			dw		Console0_data_base		;DMA address
+C0F091 50                  A    86    			db		(SystemDrive -1) shl 4		;disk select
+C0F092                     A    87    			ds		2				;DCNT
+C0F094                     A    88    			ds		1				;SEARCHL
+C0F095                     A    89    			ds		2				;SEARCHa
+C0F097                     A    90    			ds		2				;PD extent
+C0F099                     A    91    			ds		4 * 3				;registers AF,BC DE HL
+C0F0A5 7BF0C0              A    92    			dw24		TmpPd0				;IX initially points to this PD
+C0F0A8 126DC0              A    93    			dw24		Console0_data_midpoint		;IY initially points in the middle of this Cons
+C0F0AB 00                  A    94    			db		00				;PrintString Function 9 end-of-string delimeter
+C0F0AC 00                  A    95    			db		00				;not currently used
+C0F0AD                     A    96    			ds		2				;PD extension
+C0F0AF 1269C0              A    97    			dw24		Tmp0_SPL_top			;SPL
+C0F0B2                     A    98    			ds		4 * 3				;AF' BC' DE' HL'
+                           A    99    
+                           A   100    	section		System_Bank
+                           A   101    			
+C06836                     A   102    			ds		40
+C0685E                     A   103    Tmp0_SPS_top:		ds		180
+C06912 03                  A   104    Tmp0_SPL_top:		db		03				;at process life creation, 02 for Z80 mode, 03 for ADL
+C06913 9272C0              A   105    			dw24		TMPentry			;SPL and Entry address: use dw for Z80 mode, dw24 for A
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   3
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+                           A   106    
+                           A   107    
+                           A   108    	section		Common_Bank
+                           A   109    
+C0F0BE 01F1                A   110    TmpPd1:			dw		TmpPd2
+C0F0C0 00                  A   111    			db		00				;status
+C0F0C1 C6                  A   112    			db		198				;priority
+C0F0C2 3E69                A   113    			dw		Tmp1_SPS_top			;SPS
+C0F0C4 546D7031 20202020   A   114    			db		'Tmp1    '			;process name
+C0F0CC 01                  A   115    			db		01				;list/console
+C0F0CD 00                  A   116    			db		00				;MemSeg
+C0F0CE                     A   117    			ds		2				;DPARAM
+C0F0D0                     A   118    			ds		2				;THREAD
+C0F0D2 926D                A   119    			dw		Console1_data_base		;DMA address
+C0F0D4 51                  A   120    			db		(SystemDrive -1) shl 4 | 1	;disk select
+C0F0D5                     A   121    			ds		2				;DCNT
+C0F0D7                     A   122    			ds		1				;SEARCHL
+C0F0D8                     A   123    			ds		2				;SEARCHa
+C0F0DA                     A   124    			ds		2				;PD extent
+C0F0DC                     A   125    			ds		4 * 3				;registers AF BC DE HL
+C0F0E8 BEF0C0              A   126    			dw24		TmpPd1				;at birth, IX points to this PD
+C0F0EB 126EC0              A   127    			dw24		Console1_data_midpoint		;at birth, IY points to Console Data
+C0F0EE 00                  A   128    			db		00				;PrintString Function 9 end-of-string delimeter
+C0F0EF 00                  A   129    			db		00				;not currently used
+C0F0F0                     A   130    			ds		2				;PD extension
+C0F0F2 F269C0              A   131    			dw24		Tmp1_SPL_top			;SPL
+C0F0F5                     A   132    			ds		4 * 3				;AF' BC' DE' HL'
+                           A   133    
+                           A   134    
+                           A   135    	section		System_Bank
+                           A   136    
+C06916                     A   137    			ds		40
+C0693E                     A   138    Tmp1_SPS_top:		ds		180
+C069F2 03                  A   139    Tmp1_SPL_top:		db		03				;at process life creation, 02 for Z80 mode, 03 for ADL
+C069F3 9272C0              A   140    			dw24		TMPentry			;SPL and Entry address: use dw for Z80 mode
+                           A   141    
+                           A   142    
+                           A   143    
+                           A   144    	section		Common_Bank
+                           A   145    
+C0F101 44F1                A   146    TmpPd2:			dw		TmpPd3
+C0F103 00                  A   147    			db		00				;status
+C0F104 C6                  A   148    			db		198				;priority
+C0F105 1E6A                A   149    			dw		Tmp2_SPS_top			;SPS
+C0F107 546D7032 20202020   A   150    			db		'Tmp2    '			;process name
+C0F10F 02                  A   151    			db		02				;list/console
+C0F110 00                  A   152    			db		00				;MemSeg
+C0F111                     A   153    			ds		2				;DPARAM
+C0F113                     A   154    			ds		2				;THREAD
+C0F115 926E                A   155    			dw		Console2_data_base	 	;DMA address
+C0F117 52                  A   156    			db		(SystemDrive -1) shl 4 | 2	;disk select
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   4
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+C0F118                     A   157    			ds		2				;DCNT
+C0F11A                     A   158    			ds		1				;SEARCHL
+C0F11B                     A   159    			ds		2				;SEARCHa
+C0F11D                     A   160    			ds		2				;PD extent
+C0F11F                     A   161    			ds		4 * 3				;registers AF BC DE HL
+C0F12B 01F1C0              A   162    			dw24		TmpPd2				;at birth, IX points to this PD
+C0F12E 126FC0              A   163    			dw24		Console2_data_midpoint		;at birth, IY points to Console Data
+C0F131 00                  A   164    			db		00				;PrintString Function 9 end-of-string delimeter
+C0F132 00                  A   165    			db		00				;not currently used
+C0F133                     A   166    			ds		2				;PD extension
+C0F135 D26AC0              A   167    			dw24		Tmp2_SPL_top			;SPL
+C0F138                     A   168    			ds		4 * 3				;AF' BC' DE' HL'
+                           A   169    
+                           A   170    
+                           A   171    
+                           A   172    	section		System_Bank
+                           A   173    
+C069F6                     A   174    			ds		40
+C06A1E                     A   175    Tmp2_SPS_top:		ds		180
+C06AD2 03                  A   176    Tmp2_SPL_top:		db		03				;at process life creation, 02 for Z80 mode, 03 for ADL
+C06AD3 9272C0              A   177    			dw24		TMPentry			;SPL and Entry address: use dw for Z80 mode
+                           A   178    
+                           A   179    
+                           A   180    	section		Common_Bank
+                           A   181    
+C0F144 87F1                A   182    TmpPd3:			dw		TmpPd4
+C0F146 00                  A   183    			db		00				;status
+C0F147 C6                  A   184    			db		198				;priority
+C0F148 FE6A                A   185    			dw		Tmp3_SPS_top			;SPS
+C0F14A 546D7033 20202020   A   186    			db		'Tmp3    '			;process name
+C0F152 03                  A   187    			db		03				;list/console
+C0F153 00                  A   188    			db		00				;MemSeg
+C0F154                     A   189    			ds		2				;DPARAM
+C0F156                     A   190    			ds		2				;THREAD
+C0F158 926F                A   191    			dw		Console3_data_base	 	;DMA address
+C0F15A 53                  A   192    			db		(SystemDrive -1) shl 4 | 3	;disk select
+C0F15B                     A   193    			ds		2				;DCNT
+C0F15D                     A   194    			ds		1				;SEARCHL
+C0F15E                     A   195    			ds		2				;SEARCHa
+C0F160                     A   196    			ds		2				;PD extent
+C0F162                     A   197    			ds		4 * 3				;registers AF BC DE HL
+C0F16E 44F1C0              A   198    			dw24		TmpPd3				;at birth, IX points to this PD
+C0F171 1270C0              A   199    			dw24		Console3_data_midpoint		;at birth, IY points to Console Data
+C0F174 00                  A   200    			db		00				;PrintString Function 9 end-of-string delimeter
+C0F175 00                  A   201    			db		00				;not currently used
+C0F176                     A   202    			ds		2				;PD extension
+C0F178 B26BC0              A   203    			dw24		Tmp3_SPL_top			;SPL
+C0F17B                     A   204    			ds		4 * 3				;AF' BC' DE' HL'
+                           A   205    
+                           A   206    
+                           A   207    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   5
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+                           A   208    	section		System_Bank
+                           A   209    
+C06AD6                     A   210    			ds		40
+C06AFE                     A   211    Tmp3_SPS_top:		ds		180
+C06BB2 03                  A   212    Tmp3_SPL_top:		db		03				;at process life creation, 02 for Z80 mode, 03 for ADL
+C06BB3 9272C0              A   213    			dw24		TMPentry			;SPL and Entry address: use dw for Z80 mode
+                           A   214    
+                           A   215    	section		Common_Bank
+                           A   216    
+C0F187 0000                A   217    TmpPd4:			dw		0;TmpPd5
+C0F189 00                  A   218    			db		00				;status
+C0F18A C6                  A   219    			db		198				;priority
+C0F18B DE6B                A   220    			dw		Tmp4_SPS_top			;SPS
+C0F18D 546D7034 20202020   A   221    			db		'Tmp4    '			;process name
+C0F195 04                  A   222    			db		04				;list/console
+C0F196 00                  A   223    			db		00				;MemSeg
+C0F197                     A   224    			ds		2				;DPARAM
+C0F199                     A   225    			ds		2				;THREAD
+C0F19B 9270                A   226    			dw		Console4_data_base	 	;DMA address
+C0F19D 54                  A   227    			db		(SystemDrive -1) shl 4 | 4	;disk select
+C0F19E                     A   228    			ds		2				;DCNT
+C0F1A0                     A   229    			ds		1				;SEARCHL
+C0F1A1                     A   230    			ds		2				;SEARCHa
+C0F1A3                     A   231    			ds		2				;PD extent
+C0F1A5                     A   232    			ds		4 * 3				;registers AF BC DE HL		
+C0F1B1 87F1C0              A   233    			dw24		TmpPd4				;at birth, IX points to this PD
+C0F1B4 1271C0              A   234    			dw24		Console4_data_midpoint		;at birth, IY points to Console Data
+C0F1B7 00                  A   235    			db		00				;PrintString Function 9 end-of-string delimeter
+C0F1B8 00                  A   236    			db		00				;not currently used
+C0F1B9                     A   237    			ds		2				;PD extension
+C0F1BB 206CC0              A   238    			dw24		Tmp4_SPL_top			;SPL
+C0F1BE                     A   239    			ds		4 * 3				;AF' BC' DE' HL'
+                           A   240    
+                           A   241    
+                           A   242    
+                           A   243    	section		System_Bank
+                           A   244    
+C06BB6                     A   245    			ds		40
+C06BDE                     A   246    Tmp4_SPS_top:		ds		66
+C06C20 03                  A   247    Tmp4_SPL_top:		db		03				;at process life creation, 02 for Z80 mode, 03 for ADL
+C06C21 9272C0              A   248    			dw24		TMPentry			;SPL and Entry address: use dw for Z80 mode
+                           A   249    
+                           A   250    
+                           A   251    	section		Common_Bank
+                           A   252    
+C0F1CA 0000                A   253    TmpPd5:			dw		0000
+C0F1CC 00                  A   254    			db		00				;status
+C0F1CD C6                  A   255    			db		198				;priority
+C0F1CE 4C6C                A   256    			dw		Tmp5_SPS_top			;SPS
+C0F1D0 546D7035 20202020   A   257    			db		'Tmp5    '			;process name
+C0F1D8 05                  A   258    			db		05				;list/console
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   6
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+C0F1D9 00                  A   259    			db		00				;MemSeg
+C0F1DA                     A   260    			ds		2				;DPARAM
+C0F1DC                     A   261    			ds		2				;THREAD
+C0F1DE 9271                A   262    			dw		Console5_data_base	 	;DMA address
+C0F1E0 55                  A   263    			db		(SystemDrive -1) shl 4 | 5	;disk select
+C0F1E1                     A   264    			ds		2				;DCNT
+C0F1E3                     A   265    			ds		1				;SEARCHL
+C0F1E4                     A   266    			ds		2				;SEARCHa
+C0F1E6                     A   267    			ds		2				;PD extent
+C0F1E8                     A   268    			ds		4 * 3				;registers AF BC DE HL
+C0F1F4 CAF1C0              A   269    			dw24		TmpPd5				;at birth, IX points to this PD
+C0F1F7 1272C0              A   270    			dw24		Console5_data_midpoint		;at birth, IY points to Console Data
+C0F1FA 00                  A   271    			db		00				;PrintString Function 9 end-of-string delimeter
+C0F1FB 00                  A   272    			db		00				;not currently used
+C0F1FC                     A   273    			ds		2				;PD extension
+C0F1FE 8E6CC0              A   274    			dw24		Tmp5_SPL_top			;SPL
+C0F201                     A   275    			ds		4 * 3				;AF' BC' DE' HL'
+                           A   276    
+                           A   277    
+                           A   278    
+                           A   279    	section		System_Bank
+                           A   280    
+C06C24                     A   281    			ds		40
+C06C4C                     A   282    Tmp5_SPS_top:		ds		66
+C06C8E 03                  A   283    Tmp5_SPL_top:		db		03				;at process life creation, 02 for Z80 mode, 03 for ADL
+C06C8F 9272C0              A   284    			dw24		TMPentry			;SPL and Entry address: use dw for Z80 mode
+                           A   285    
+                           A   286    ;	each Console data base is located in the System Bank and is 256 bytes in size with IY pointing 
+                           A   287    
+C06C92                     A   288    Console0_data_base:	ds		128				;character buffer
+C06D12                     A   289    Console0_data_midpoint:	ds		2				;BUF 127 and 128 address 80h IY +0 AND IY =1
+C06D14 06                  A   290    			db		SystemDrive			;81h	CD_FCB	byte 129
+C06D15 24302420 20202020   A   291    			db		'$0$     SUP'			;ending at byte 140
+C06D1D 535550 
+C06D20                     A   292    			ds		20				;starting at byte 141
+C06D34 00 00 00 00         A   293    			blkb		4,00				;FCB byte 32 Current Record at byte 161, bytes 163-165 
+C06D38 0000                A   294    			db		00,00				;submit user byte and CD_Console    166
+C06D3A 000000              A   295    			db		00,00,00
+C06D3D                     A   296    			ds		3
+C06D40 00E36C69 20202020   A   297    			db		00,'c' | %80,'li     ',00	;CliName same as Pname0, Pname9 boolean = 00 for co
+C06D48 2000 
+C06D4A                     A   298    			ds		72
+                           A   299    
+                           A   300    
+C06D92                     A   301    Console1_data_base:	ds		128
+C06E12                     A   302    Console1_data_midpoint:	ds		2				;BUF 127 and 128 address 80h IY +0 AND IY =1
+C06E14 06                  A   303    			db		SystemDrive			;81h	CD_FCB	byte 129
+C06E15 24312420 20202020   A   304    			db		'$1$     SUP'			;ending at byte 140
+C06E1D 535550 
+C06E20                     A   305    			ds		20				;starting at byte 141
+C06E34 00 00 00 00         A   306    			blkb		4,00				;FCB byte 32 Current Record at byte 161, bytes 163-165 
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   7
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+C06E38 0000                A   307    			db		00,00				;submit user byte and CD_Console    166
+C06E3A 010101              A   308    			db		01,01,01
+C06E3D                     A   309    			ds		3
+C06E40 01E36C69 20202020   A   310    			db		01,'c' | %80,'li     ',00	;CliName same as Pname0, Pname9 boolean = 00 for co
+C06E48 2000 
+C06E4A                     A   311    			ds		72
+                           A   312    
+                           A   313    
+C06E92                     A   314    Console2_data_base:	ds		128
+C06F12                     A   315    Console2_data_midpoint:	ds		2				;BUF 127 and 128 address 80h IY +0 AND IY =1
+C06F14 06                  A   316    			db		SystemDrive	;2		;81h	CD_FCB	byte 129
+C06F15 24322420 20202020   A   317    			db		'$2$     SUP'	;13		;ending at byte 140
+C06F1D 535550 
+C06F20                     A   318    			ds		20		;33		;starting at byte 141
+C06F34 00 00 00 00         A   319    			blkb		4,00		;37		;FCB byte 32 Current Record at byte 161, bytes 163-165 
+C06F38 0000                A   320    			db		00,00		;39		;submit user byte and CD_Console    166
+C06F3A 020202              A   321    			db		02,02,02
+C06F3D                     A   322    			ds		3
+C06F40 02E36C69 20202020   A   323    			db		02,'c' | %80,'li     ',00	;CliName same as Pname0, Pname9 boolean = 00 for co
+C06F48 2000 
+C06F4A                     A   324    			ds		72
+                           A   325    
+C06F92                     A   326    Console3_data_base:	ds		128
+C07012                     A   327    Console3_data_midpoint:	ds		2				;BUF 127 and 128 address 80h IY +0 AND IY =1
+C07014 06                  A   328    			db		SystemDrive	;2		;81h	CD_FCB	byte 129
+C07015 24332420 20202020   A   329    			db		'$3$     SUP'	;13		;ending at byte 140
+C0701D 535550 
+C07020                     A   330    			ds		20		;33		;starting at byte 141
+C07034 00 00 00 00         A   331    			blkb		4,00		;37		;FCB byte 32 Current Record at byte 161, bytes 163-165 
+C07038 0000                A   332    			db		00,00		;39		;submit user byte and CD_Console    166
+C0703A 030303              A   333    			db		03,03,03
+C0703D                     A   334    			ds		3
+C07040 03E36C69 20202020   A   335    			db		03,'c' | %80,'li     ',00	;CliName same as Pname0, Pname9 boolean = 00 for co
+C07048 2000 
+C0704A                     A   336    			ds		72
+                           A   337    
+C07092                     A   338    Console4_data_base:	ds		128
+C07112                     A   339    Console4_data_midpoint:	ds		2				;BUF 127 and 128 address 80h IY +0 AND IY =1
+C07114 06                  A   340    			db		SystemDrive	;2		;81h	CD_FCB	byte 129
+C07115 24342420 20202020   A   341    			db		'$4$     SUP'	;13		;ending at byte 140
+C0711D 535550 
+C07120                     A   342    			ds		20		;33		;starting at byte 141
+C07134 00 00 00 00         A   343    			blkb		4,00		;37		;FCB byte 32 Current Record at byte 161, bytes 163-165 
+C07138 0000                A   344    			db		00,00		;39		;submit user byte and CD_Console    166
+C0713A 040404              A   345    			db		04,04,04
+C0713D                     A   346    			ds		3
+C07140 04E36C69 20202020   A   347    			db		04,'c' | %80,'li     ',00	;CliName same as Pname0, Pname9 boolean = 00 for co
+C07148 2000 
+C0714A                     A   348    			ds		72
+                           A   349    
+C07192                     A   350    Console5_data_base:	ds		128
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   8
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+C07212                     A   351    Console5_data_midpoint:	ds		2				;BUF 127 and 128 address 80h IY +0 AND IY =1
+C07214 06                  A   352    			db		SystemDrive	;2		;81h	CD_FCB	byte 129
+C07215 24352420 20202020   A   353    			db		'$5$     SUP'	;13		;ending at byte 140
+C0721D 535550 
+C07220                     A   354    			ds		20		;33		;starting at byte 141
+C07234 00 00 00 00         A   355    			blkb		4,00		;37		;FCB byte 32 Current Record at byte 161, bytes 163-165 
+C07238 0000                A   356    			db		00,00		;39		;submit user byte and CD_Console    166
+C0723A 050505              A   357    			db		05,05,05
+C0723D                     A   358    			ds		3
+C07240 05E36C69 20202020   A   359    			db		05,'c' | %80,'li     ',00	;CliName same as Pname0, Pname9 boolean = 00 for co
+C07248 2000 
+C0724A                     A   360    			ds		72
+                           A   361    
+                           A   362    
+                           A   363    ;	IX = TMPx PD in common memory	IY = TMP variables inside ConData, lower bank 0
+                           A   364    
+                           A   365    	.assume 	ADL = ADL_mode
+                           A   366    
+C07292                     A   367    TMPbase:
+C07292 FD4E29              A   368    TMPentry:		LD		C,(IY +CD_Console)
+C07295 0600                A   369    			LD		B,00
+C07297 2180FF00            A   370    			LD		HL,SystemDataPage +128
+C0729B 09                  A   371    			ADD		HL,BC				;index into the SUBMIT flag array within SystemDataPage
+                           A   372    
+C0729C 70                  A   373    			LD		(HL),B				;force to 00
+                           A   374    
+                           A   375    	;		LD		C,B
+C0729D 52FD7026            A   376    			LD.S		(IY +CD_Submit_Flag),B		;force to 00
+C072A1 52FD7027            A   377    			LD.S		(IY +CD_Submit_Flag+1),B	;force to 00
+                           A   378    
+C072A5 0E92                A   379    			LD		C,146				;Attach Console per the List/Console byte in the Process De
+C072A7 CD 19 75 C0         A   380    			CALL		Go_To_Xdos
+                           A   381    
+                           A   382    
+                           A   383    ;	sign on to user console
+                           A   384    
+C072AB 1E00                A   385    			LD		E,00
+C072AD 0E6E                A   386    			LD		C,110				;set String Delimeter to work with nulls
+C072AF CD 19 75 C0         A   387    			CALL		Go_To_Xdos
+                           A   388    
+C072B3 ED3802              A   389    			IN0		A,(ZDI_ID_REV)			
+C072B6 A7                  A   390    			AND		A,A
+C072B7 28 10               A   391    			JR		Z,$F				;read the CPU revision ID, 0=Acclaim
+                           A   392    
+C072B9 21506C75            A   393    			LD		HL,%756c50			;'ulP'
+C072BD 22 99 75 C0         A   394    			LD		(SignonMsg2),HL
+C072C1 21732120            A   395    			LD		HL,%202173			;' !s'
+C072C5 22 9C 75 C0         A   396    			LD		(SignonMsg2 +3),HL		;modify to make it say Acclaim Plus
+                           A   397    
+C072C9 11 37 75 C0         A   398    $$:			LD		DE,SignonMsg
+C072CD 0E09                A   399    			LD		C,9				;Print String
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   9
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+C072CF CD 19 75 C0         A   400    			CALL		Go_To_Xdos			;send signon message to Console
+                           A   401    
+C072D3 113C0000            A   402    $$:			LD		DE,60				;60 ticks = 1 second
+C072D7 0E8D                A   403    			LD		C,141				;Delay
+C072D9 CD 19 75 C0         A   404    			CALL		Go_To_Xdos
+                           A   405    
+                           A   406    
+                           A   407    ;	put $$$.SUB name into relative 0080h buffer next
+                           A   408    
+                           A   409    ;-			LD		HL,SubmitFCB & %FFFF		;point to $$$   .SUB file name
+                           A   410    ;-			LEA		DE,IY +CD_FCB
+                           A   411    ;-			LD		BC,16
+                           A   412    ;-			LDIR
+                           A   413    
+                           A   414    
+                           A   415    ;	set $x$.SUB file to user area & try to open
+                           A   416    
+                           A   417    ;-			LD		A,'0'
+                           A   418    ;-			ADD		A,(IY +CD_Console)		;actual user number
+                           A   419    ;-			LD		(IY +CD_FCB_2),A		;now user into $x$.sub
+                           A   420    
+                           A   421    ;-			LD		(IY +CD_FCB_11),'P'		;71 +131= byte 202   make .SUB a .SUP
+                           A   422    
+                           A   423    
+                           A   424    ;	open $x$.SUP
+                           A   425    
+C072DD ED1302              A   426    			LEA		DE,IY +CD_FCB
+C072E0 0E0F                A   427    			LD		C,15				;Open File
+C072E2 CD 19 75 C0         A   428    			CALL		Go_To_Xdos
+                           A   429    
+C072E6 3C                  A   430    			INC		A				;see if file opened
+C072E7 28 42               A   431    			JR		Z,at2				;if not skip it
+                           A   432    
+                           A   433    ;-			LD		(IY +CD_FCB_CR),00
+                           A   434    
+C072E9 ED1302              A   435    			LEA		DE,IY +CD_FCB
+C072EC 0E14                A   436    			LD		C,20				;Read Sequential
+C072EE CD 19 75 C0         A   437    			CALL		Go_To_Xdos
+                           A   438    
+C072F2 3C                  A   439    			INC		A				;test for read failure
+C072F3 F5                  A   440    			PUSH		AF
+                           A   441    
+C072F4 ED1302              A   442    			LEA		DE,IY +CD_FCB
+C072F7 0E10                A   443    			LD		C,16				;Close File
+C072F9 CD 19 75 C0         A   444    			CALL		Go_To_Xdos
+                           A   445    
+C072FD F1                  A   446    			POP		AF				;get file I/O read status
+C072FE 28 2B               A   447    			JR		Z,at2				;if failure detatch console
+                           A   448    
+C07300 ED2302              A   449    			LEA		HL,IY +CD_FCB			;byte 69
+                           A   450    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  10
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+C07303 01010100            A   451    			LD		BC,257				;preset b to one count
+C07307 3E0D                A   452    			LD		A,CR
+C07309 EDB1                A   453    			CPIR
+                           A   454    
+C0730B 97                  A   455    			SUB		A
+C0730C 77                  A   456    			LD		(HL),A				;set buffer end to 00
+                           A   457    
+C0730D 91                  A   458    			SUB		C
+C0730E 47                  A   459    			LD		B,A
+C0730F 4F                  A   460    			LD		C,A				;byte count in C
+                           A   461    
+                           A   462    ;			LD		(HL),00				;set buffer end to 0
+                           A   463    ;			LD		C,B				;put B into C
+C07310 0C                  A   464    			INC		C				;update C (=01 first)
+                           A   465    
+C07311 0D                  A   466    DECC1:			DEC		C				;count down (= 00 first)
+C07312 28 07               A   467    			JR		Z,SHWSTR			;show startup command
+                           A   468    
+C07314 2B                  A   469    			DEC		HL
+C07315 2B                  A   470    			DEC		HL
+C07316 7E                  A   471    			LD		A,(HL)
+C07317 23                  A   472    			INC		HL
+C07318 77                  A   473    			LD		(HL),A
+C07319 18 F6               A   474    			JR		DECC1
+                           A   475    
+                           A   476    
+                           A   477    ;	show startup command
+                           A   478    
+C0731B 2B                  A   479    SHWSTR:			DEC		HL
+C0731C 70                  A   480    			LD		(HL),B
+                           A   481    
+C0731D 11 C9 75 C0         A   482    			LD		DE,StartupCmdMsg
+C07321 0E09                A   483    			LD		C,9
+C07323 CD 19 75 C0         A   484    			CALL		Go_To_Xdos
+                           A   485    
+C07327 C3 3B 74 C0         A   486    			JP		at7c
+                           A   487    
+                           A   488    
+C0732B 0E93                A   489    at2:			LD		C,147				;Detach Console
+C0732D CD 19 75 C0         A   490    			CALL		Go_To_Xdos
+                           A   491    
+                           A   492    
+                           A   493    ;	once console is attached, this becomes the beginning of the main loop
+                           A   494    
+                           A   495    ;	display the Drive/User prompt ....
+                           A   496    
+C07331 0E92                A   497    MainLoop:		LD		C,146				;Attach Console
+C07333 CD 19 75 C0         A   498    			CALL		Go_To_Xdos			;if a valid command string, then this releases the Cons
+                           A   499    
+C07337 BF                  A   500    			CP		A,A
+C07338 20 FE               A   501    			JR		NZ,$				;freeze CPU if ever a failure status is returned
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  11
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+                           A   502    
+C0733A 11 C6 75 C0         A   503    at4:			LD		DE,SendCrLfMsg
+C0733E 0E09                A   504    			LD		C,9
+C07340 CD 19 75 C0         A   505    			CALL		Go_To_Xdos			;output a CR and a LF
+                           A   506    
+C07344 3EF0                A   507    			LD		A,0F0h
+C07346 DDA616              A   508    			AND		(IX +PD_Drive_User)		;get the current disk/user from the PD
+C07349 1F                  A   509    			RRA
+C0734A 1F                  A   510    			RRA
+C0734B 1F                  A   511    			RRA
+C0734C 1F                  A   512    			RRA
+C0734D C641                A   513    			ADD		A,'A'
+                           A   514    
+C0734F 11 DD 75 C0         A   515    			LD		DE,PromptDisplay1
+C07353 12                  A   516    			LD		(DE),A
+C07354 0E09                A   517    			LD		C,9
+C07356 CD 19 75 C0         A   518    			CALL		Go_To_Xdos			;output ": " as a separator between drive and user #
+                           A   519    
+C0735A 3E0F                A   520    			LD		A,0Fh
+C0735C DDA616              A   521    			AND		(IX +PD_Drive_User)
+                           A   522    
+C0735F FE0A                A   523    			CP		10
+C07361 38 0C               A   524    			JR		C,SingleDigitUsr
+                           A   525    
+C07363 08                  A   526    			EX		AF,AF'				;save a copy for later
+                           A   527    
+C07364 1E31                A   528    			LD		E,'1'
+C07366 0E06                A   529    			LD		C,6
+C07368 CD 19 75 C0         A   530    			CALL		Go_To_Xdos			;it's a double digit user between 10 and 15 so display 
+                           A   531    
+C0736C 08                  A   532    			EX		AF,AF'
+C0736D D60A                A   533    			SUB		A,10				;subtract ten and display the LSB at the prompt
+                           A   534    
+C0736F C630                A   535    SingleDigitUsr:		ADD		A,'0'
+C07371 5F                  A   536    			LD		E,A
+C07372 0E06                A   537    			LD		C,6
+C07374 CD 19 75 C0         A   538    			CALL		Go_To_Xdos
+                           A   539    
+C07378 11 E0 75 C0         A   540    			LD		DE,PromptDisplay2
+C0737C 0E09                A   541    			LD		C,9
+C0737E CD 19 75 C0         A   542    			CALL		Go_To_Xdos			;output " -> "  as the final part of the system prompt
+                           A   543    
+C07382 FD368064            A   544    			LD		(IY +CD_BUF),100
+                           A   545    
+C07386 FD0726              A   546    			LD		BC,(IY +CD_Submit_Flag)
+C07389 78                  A   547    			LD		A,B
+C0738A B1                  A   548    			OR		C
+C0738B 20 4E               A   549    			JR		NZ,at1
+                           A   550    
+C0738D 0600                A   551    			LD		B,00
+C0738F FD4E29              A   552    			LD		C,(IY +CD_Console)		;copy the Console number from the PD to the Console dat
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  12
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+                           A   553    
+C07392 2180FF00            A   554    			LD		HL,SystemDataPage +128
+C07396 09                  A   555    			ADD		HL,BC				;index into the SUBMIT flag array within SystemDataPage
+C07397 7E                  A   556    			LD		A,(HL)
+C07398 B7                  A   557    			OR		A
+C07399 CA 58 74 C0         A   558    			JP		Z,at6
+                           A   559    
+                           A   560    
+                           A   561    ;	submit is active ...
+                           A   562    
+C0739D 21 27 75 C0         A   563    			LD		HL,SubmitFCB			;source: prototpe FCB	destinaton: CdFCB
+                           A   564    ;			LD		(HL),SystemDrive		;SystemDrive is defined at assembly time
+                           A   565    
+C073A1 ED1302              A   566    			LEA		DE,IY +CD_FCB
+C073A4 01100000            A   567    			LD		BC,16
+C073A8 EDB0                A   568    			LDIR
+                           A   569    
+C073AA 3E30                A   570    			LD		A,'0'
+C073AC FD8629              A   571    			ADD		A,(IY +CD_Console)
+                           A   572    	;	LD		(IY +CD_Pname1),A		;change from $$$ to $n$ in the FCB where n = this TMP's con
+                           A   573    
+C073AF ED1302              A   574    			LEA		DE,IY +CD_FCB
+                           A   575    
+C073B2 0E0F                A   576    			LD		C,15				;Open File
+C073B4 CD 19 75 C0         A   577    			CALL		Go_To_Xdos			;open the submit file
+                           A   578    
+C073B8 3C                  A   579    			INC		A
+C073B9 20 0F               A   580    			JR		NZ,at3				;branch if Open File operation is a success
+                           A   581    
+                           A   582    
+                           A   583    ;	fall through if opening the submit file failed
+                           A   584    
+C073BB FD4E29              A   585    			LD		C,(IY +CD_Console)		;copy the Console number from the PD to the Console dat
+C073BE 0600                A   586    			LD		B,00
+C073C0 2180FF00            A   587    			LD		HL,SystemDataPage +128
+C073C4 09                  A   588    			ADD		HL,BC				;index into the SUBMIT flag array within SystemDataPage
+C073C5 70                  A   589    			LD		(HL),B				;force to 00
+C073C6 C3 58 74 C0         A   590    			JP		at6
+                           A   591    
+                           A   592    
+                           A   593    
+C073CA ED1302              A   594    at3:			LEA		DE,IY +CD_FCB
+C073CD 0E23                A   595    			LD		C,35				;Compute File Size
+C073CF CD 19 75 C0         A   596    			CALL		Go_To_Xdos			;find the next available record to write to
+                           A   597    
+C073D3 3E0F                A   598    			LD		A,0Fh
+C073D5 DDA616              A   599    			AND		(IX +PD_Drive_User)		;Get User Number
+                           A   600    
+C073D8 FD7728              A   601    			LD		(IY +CD_Submit_User),A		;plug user #
+                           A   602    
+C073DB FD4E29              A   603    at1:			LD		C,(IY +CD_Console)		;copy the Console number from the PD to the Console
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  13
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+C073DE 0600                A   604    			LD		B,00
+C073E0 2180FF00            A   605    			LD		HL,SystemDataPage +128
+C073E4 09                  A   606    			ADD		HL,BC				;index into the SUBMIT flag array within SystemDataPage
+C073E5 7E                  A   607    			LD		A,(HL)
+C073E6 B7                  A   608    			OR		A
+C073E7 CA CE 74 C0         A   609    			JP		Z,at10a
+                           A   610    
+                           A   611    
+                           A   612    ;	submit active
+C073EB 0E0B                A   613    			LD		C,11				;Get Console Status
+C073ED CD 19 75 C0         A   614    			CALL		Go_To_Xdos
+                           A   615    
+                           A   616    ;			RRA
+                           A   617    ;			JR		NC,at5
+                           A   618    
+C073F1 CB47                A   619    			BIT		0,A
+C073F3 28 0A               A   620    			JR		Z,$F
+                           A   621    
+C073F5 0E01                A   622    			LD		C,1				;Console Input 
+C073F7 CD 19 75 C0         A   623    			CALL		Go_To_Xdos			;come back only when keyboard is pressed
+                           A   624    
+C073FB C3 CE 74 C0         A   625    			JP		at10a
+C073FF                     A   626    $$:
+                           A   627    ;at5:
+C073FF ED5B2600 00         A   628    			LD		DE,(CD_Submit_Flag)
+C07404 1B                  A   629    			DEC		DE
+C07405 FD7326              A   630    			LD		(IY +CD_Submit_Flag),E
+C07408 FD7227              A   631    			LD		(IY +CD_Submit_Flag+1),D
+                           A   632    
+C0740B CD 04 75 C0         A   633    			CALL		GetCurrentUser
+                           A   634    
+C0740F ED1302              A   635    			LEA		DE,IY +CD_FCB
+C07412 0E21                A   636    			LD		C,33				;Read Random
+C07414 CD 19 75 C0         A   637    			CALL		Go_To_Xdos
+                           A   638    
+C07418 B7                  A   639    			OR		A				;test for errors
+C07419 28 12               A   640    			JR		Z,at7				;if no errors
+                           A   641    
+C0741B CD 14 75 C0         A   642    			CALL		SetUser				;else go Set User Code
+                           A   643    
+C0741F 11 A2 75 C0         A   644    			LD		DE,DiskErrorMsg
+C07423 0E09                A   645    			LD		C,9
+C07425 CD 19 75 C0         A   646    			CALL		Go_To_Xdos
+                           A   647    
+C07429 C3 CE 74 C0         A   648    			JP		at10a
+                           A   649    
+                           A   650    
+C0742D CD 14 75 C0         A   651    at7:			CALL		SetUser
+                           A   652    
+C07431 FD1726              A   653    			LD		DE,(IY +CD_Submit_Flag)
+C07434 13                  A   654    			INC		DE
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  14
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+C07435 FD7326              A   655    			LD		(IY +CD_Submit_Flag),E
+C07438 FD7227              A   656    			LD		(IY +CD_Submit_Flag+1),D
+                           A   657    
+C0743B ED2382              A   658    at7c:			LEA		HL,IY +CD_BUF_2
+                           A   659    
+C0743E 7E                  A   660    at7a:			LD		A,(HL)
+C0743F B7                  A   661    			OR		A
+C07440 28 0C               A   662    			JR		Z,at7b
+                           A   663    
+C07442 5F                  A   664    			LD		E,A
+C07443 E5                  A   665    			PUSH		HL
+C07444 0E06                A   666    			LD		C,6				;Console Output
+C07446 CD 19 75 C0         A   667    			CALL		Go_To_Xdos
+                           A   668    
+C0744A E1                  A   669    			POP		HL
+C0744B 23                  A   670    			INC		HL
+C0744C 18 F0               A   671    			JR		at7a
+                           A   672    
+                           A   673    
+C0744E 1E0D                A   674    at7b:			LD		E,CR
+C07450 0E06                A   675    			LD		C,6				;Console Output
+C07452 CD 19 75 C0         A   676    			CALL		Go_To_Xdos
+                           A   677    
+C07456 18 0D               A   678    			JR		at9
+                           A   679    
+                           A   680    
+                           A   681    ;	set up for console buffer
+                           A   682    
+C07458 FD368080            A   683    at6:			LD		(IY +CD_Read_Console_Buffer_mx),128 ;set the size of the Read Console buffe
+                           A   684    
+C0745C ED1380              A   685    			LEA		DE,IY +CD_Read_Console_Buffer_mx
+C0745F 0E0A                A   686    			LD		C,10				;Read Console Buffer
+C07461 CD 19 75 C0         A   687    			CALL		Go_To_Xdos			;let BDOS fill the character buffer
+                           A   688    
+                           A   689    ;at9:			LEA		HL,IY +CD_BUF_1
+                           A   690    ;			LD		A,(HL)
+                           A   691    
+C07465 FD7E81              A   692    at9:			LD		A,(IY +CD_Read_Console_Buffer_nc) ;point to the number of characters that w
+C07468 B7                  A   693    			OR		A
+C07469 28 4D               A   694    			JR		Z,at10				;it is a zero character count, probably just a CR
+                           A   695    
+C0746B FE05                A   696    			CP		5				;look at the character count, was it 5 or more?
+C0746D 30 17               A   697    			JR		NC,ROT13			;too many characters for a drive specifier
+                           A   698    
+                           A   699    ;			INC		HL				;1,2,3 or 4 characters were returned. Now get the first charact
+C0746F ED2382              A   700    			LEA		HL,IY +CD_Read_Console_Buffer_c1
+                           A   701    
+C07472 5F                  A   702    			LD		E,A
+C07473 4F                  A   703    			LD		C,A
+C07474 0600                A   704    			LD		B,00				;BC = character count
+                           A   705    	;		PUSH		HL				;save the character pointer
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  15
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+C07476 3E3A                A   706    			LD		A,':'
+C07478 EDB1                A   707    			CPIR						;see if any of the 4 or less characters is a colon
+                           A   708    
+                           A   709    	;		POP		HL
+                           A   710    		;	LEA		HL,IY +CD_Read_Console_Buffer_c1
+C0747A 20 0A               A   711    			JR		NZ,ROT13
+                           A   712    			;no colon here
+C0747C ED2382              A   713    			LEA		HL,IY +CD_Read_Console_Buffer_c1
+C0747F 43                  A   714    			LD		B,E
+C07480 CD E5 75 C0         A   715    			CALL		ProcUserDrive
+                           A   716    
+C07484 18 32               A   717    			JR		at10
+                           A   718    
+                           A   719    
+C07486 FD4E81              A   720    ROT13:			LD		C,(IY +CD_Read_Console_Buffer_nc)
+C07489 0600                A   721    			LD		B,00
+                           A   722    
+C0748B ED2382              A   723    			LEA		HL,IY +CD_Read_Console_Buffer_c1
+C0748E 09                  A   724    			ADD		HL,BC
+C0748F 70                  A   725    			LD		(HL),B				;insert a null after the character in the buffer
+                           A   726    
+C07490 1E0A                A   727    			LD		E,LF
+C07492 0E06                A   728    			LD		C,6				;Console Output
+C07494 CD 19 75 C0         A   729    			CALL		Go_To_Xdos
+                           A   730    
+                           A   731    
+                           A   732    ;	hand over our attached console to the Cli process
+                           A   733    
+C07498 ED132E              A   734    			LEA		DE,IY +CD_Pname0		;DE = Assignment Parameter Block
+C0749B 0E95                A   735    			LD		C,149				;Assign Console
+C0749D CD 19 75 C0         A   736    			CALL		Go_To_Xdos
+                           A   737    
+                           A   738    
+                           A   739    ;	convert Read Console Buffer into a Send Cli buffer by changing the first two bytes in the buffe
+                           A   740    
+C074A1 DD7E16              A   741    			LD		A,(IX +PD_Drive_User)
+C074A4 FD7780              A   742    			LD		(IY +CD_Read_Console_Buffer_mx),A
+                           A   743    
+C074A7 3E0F                A   744    			LD		A,%0F
+C074A9 DDA60E              A   745    			AND		A,(IX +PD_List_Console)
+C074AC FD7781              A   746    			LD		(IY +CD_Read_Console_Buffer_nc),A
+                           A   747    
+C074AF ED1380              A   748    			LEA		DE,IY +CD_Read_Console_Buffer_mx ;DE -> beginning of Cli command buffer
+C074B2 0E96                A   749    			LD		C,150				;Send Cli Command
+C074B4 CD 19 75 C0         A   750    			CALL		Go_To_Xdos			;this is where the command line leads to the suspension
+                           A   751    
+                           A   752    
+                           A   753    ;	this is where re-entering the tmp upon a cold or warm boot is resumes execution
+                           A   754    
+                           A   755    
+C074B8 FD1726              A   756    at10:			LD		DE,(IY +CD_Submit_Flag)
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  16
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+C074BB 7B                  A   757    			LD		A,E
+C074BC B2                  A   758    			OR		D
+C074BD CA 31 73 C0         A   759    			JP		Z,MainLoop			;at17	no submit file active
+                           A   760    
+C074C1 1B                  A   761    			DEC		DE
+C074C2 FD7326              A   762    			LD		(IY +CD_Submit_Flag),E
+C074C5 FD7227              A   763    			LD		(IY +CD_Submit_Flag+1),D
+                           A   764    
+C074C8 7A                  A   765    			LD		A,D
+C074C9 B3                  A   766    			OR		E
+C074CA C2 31 73 C0         A   767    			JP		NZ,MainLoop			;at17 submit active, delete one line and continue
+                           A   768    
+C074CE CD 04 75 C0         A   769    at10a:			CALL		GetCurrentUser			;at10a
+                           A   770    
+C074D2 ED1302              A   771    			LEA		DE,IY +CD_FCB
+C074D5 0E10                A   772    			LD		C,16				;Close File
+C074D7 CD 19 75 C0         A   773    			CALL		Go_To_Xdos
+                           A   774    
+C074DB ED1302              A   775    			LEA		DE,IY +CD_FCB
+                           A   776    
+C074DE 0E13                A   777    			LD		C,19				;Delete File
+C074E0 CD 19 75 C0         A   778    			CALL		Go_To_Xdos
+                           A   779    
+C074E4 CD 14 75 C0         A   780    			CALL		SetUser
+                           A   781    
+C074E8 FD362600            A   782    			LD		(IY +CD_Submit_Flag),00
+C074EC FD362700            A   783    			LD		(IY +CD_Submit_Flag+1),00
+                           A   784    
+                           A   785    		;;;;;;;	LD		(IY +CD_Console),C		;copy the Console number from the PD to the Console
+                           A   786    
+C074F0 2180FF00            A   787    			LD		HL,SystemDataPage +128
+C074F4 09                  A   788    			ADD		HL,BC				;index into the SUBMIT flag array within SystemDataPage
+C074F5 70                  A   789    			LD		(HL),B				;force to 00
+                           A   790    
+C074F6 0E27                A   791    			LD		C,39				;Free Drive
+C074F8 11FFFF00            A   792    			LD		DE,0FFFFh
+C074FC CD 19 75 C0         A   793    			CALL		Go_To_Xdos
+                           A   794    
+C07500 C3 31 73 C0         A   795    			JP		MainLoop
+                           A   796    
+                           A   797    
+                           A   798    
+                           A   799    ;	get current user code
+                           A   800    
+C07504 1EFF                A   801    GetCurrentUser:		LD		E,255
+C07506 0E20                A   802    			LD		C,32				;GetSet User Code
+C07508 CD 19 75 C0         A   803    			CALL		Go_To_Xdos			;get current User
+                           A   804    
+                           A   805    		;	LD		A,%FF
+                           A   806    		;	AND		A,(IX +PD_List_Console)
+                           A   807    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  17
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+                           A   808    
+                           A   809    ;	put current user code into ram and go set it
+                           A   810    
+C0750C FD5E28              A   811    			LD		E,(IY +CD_Submit_User)
+C0750F FD772A              A   812    			LD		(IY +CD_Tmp_User),A		;stash the BDOS provided User #
+C07512 18 03               A   813    			JR		GoSetUser
+                           A   814    
+                           A   815    
+                           A   816    ;	set user code
+                           A   817    
+C07514 FD5E28              A   818    SetUser:		LD		E,(IY +CD_Submit_User)
+                           A   819    
+C07517 0E20                A   820    GoSetUser:		LD		C,32				;GetSet User Code
+                           A   821    
+C07519 DDE5                A   822    Go_To_Xdos		PUSH		IX
+C0751B FDE5                A   823    			PUSH		IY
+                           A   824    
+C0751D 5BCD 43 10 C0       A   825    			CALL.IL		Xdos.ADL
+                           A   826    
+C07522 FDE1                A   827    			POP		IY
+C07524 DDE1                A   828    			POP		IX
+C07526 C9                  A   829    			RET
+                           A   830    
+                           A   831    
+                           A   832    
+C07527 06                  A   833    SubmitFCB:		db		SystemDrive
+C07528 24242420 20202020   A   834    			db		'$$$     SUB',0,0,0,0
+C07530 53554200 000000 
+                           A   835    
+C07537 0D0A0909 094D502F   A   836    SignonMsg:		db		CR,LF,'			MP/M II System Operating System Re-Write ... running at 50 
+C0753F 4D204949 20537973 
+C07547 74656D20 4F706572 
+C0754F 6174696E 67205379 
+C07557 7374656D 2052652D 
+C0755F 57726974 65202E2E 
+C07567 2E207275 6E6E696E 
+C0756F 67206174 20353020 
+C07577 6D487A21 0D0A0A 
+C0757E 09090943 50552069   A   837    			db		'			CPU is eZ80 F91 Acclaim '
+C07586 7320655A 38302046 
+C0758E 39312041 63636C61 
+C07596 696D20 
+C07599 20202020 200D0A0A   A   838    SignonMsg2:		db		'     ',CR,LF,LF,00
+C075A1 00 
+                           A   839    
+C075A2 4469736B 20657272   A   840    DiskErrorMsg:		db		'Disk error during submit file read.',00
+C075AA 6F722064 7572696E 
+C075B2 67207375 626D6974 
+C075BA 2066696C 65207265 
+C075C2 61642E00 
+C075C6 0D0A00              A   841    SendCrLfMsg:		db		CR,LF,00
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  18
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+C075C9 0D0A5374 61727475   A   842    StartupCmdMsg:		db		CR,LF,'Startup command: ',00
+C075D1 7020636F 6D6D616E 
+C075D9 643A2000 
+C075DD 202000              A   843    PromptDisplay1:		db		'  ',00
+C075E0 202D3E20 00         A   844    PromptDisplay2:		db		' -> ',00
+                           A   845    
+                           A   846    
+                           A   847    ;	Enter:	B = number of characters returned in buffer (1,2,3 or 4)
+                           A   848    
+C075E5 FD367F00            A   849    ProcUserDrive:		LD		(IY +FirstDigit),00
+C075E9 FD367E00            A   850    			LD		(IY +SecondDigit),00
+C075ED FD367D00            A   851    			LD		(IY +Drive),00			;reset the variables
+                           A   852    
+C075F1 7E                  A   853    			LD		A,(HL)
+C075F2 CD 9B 76 C0         A   854    			CALL		CheckForUserDigit
+                           A   855    
+C075F6 38 08               A   856    			JR		C,NotUser1
+                           A   857    
+C075F8 FD777F              A   858    			LD		(IY +FirstDigit),A		;put first user digit into place
+C075FB 05                  A   859    			DEC		B
+C075FC 28 63               A   860    			JR		Z,ExitNow
+C075FE 18 0D               A   861    			JR		Check2ndChar
+                           A   862    
+                           A   863    
+C07600 CD A2 76 C0         A   864    NotUser1:		CALL		CheckForDrive
+C07604 38 5B               A   865    			JR		C,ExitNow			;it is neither a valid number or a valid drive, abort
+                           A   866    
+C07606 FD777D              A   867    			LD		(IY +Drive),A			;done processing first chararcter
+C07609 04                  A   868    			INC		B
+C0760A 05                  A   869    			DEC		B
+C0760B 28 54               A   870    			JR		Z,ExitNow			;only one character was passed, all done
+                           A   871    
+                           A   872    
+                           A   873    ;	look at the second digit
+                           A   874    
+C0760D 23                  A   875    Check2ndChar:		INC		HL
+C0760E 7E                  A   876    			LD		A,(HL)
+C0760F CD 9B 76 C0         A   877    			CALL		CheckForUserDigit
+                           A   878    
+C07613 38 15               A   879    			JR		C,NotUser2
+                           A   880    
+C07615 4F                  A   881    			LD		C,A
+                           A   882    
+C07616 FD7E7F              A   883    			LD		A,(IY +FirstDigit)
+C07619 A7                  A   884    			AND		A				;see if there is already a first digit
+                           A   885    
+C0761A 79                  A   886    			LD		A,C
+C0761B 28 05               A   887    			JR		Z,PutDigit2
+                           A   888    
+C0761D FD777E              A   889    			LD		(IY +SecondDigit),A
+C07620 18 03               A   890    			JR		CheckCharCnt2
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  19
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+                           A   891    
+                           A   892    
+C07622 FD777F              A   893    PutDigit2:		LD		(IY +FirstDigit),A		;put user digit into place
+                           A   894    
+C07625 05                  A   895    CheckCharCnt2:		DEC		B
+C07626 28 39               A   896    			JR		Z,ExitNow
+                           A   897    
+C07628 18 14               A   898    			JR		Check3rdChar
+                           A   899    
+                           A   900    
+C0762A CD A2 76 C0         A   901    NotUser2:		CALL		CheckForDrive
+C0762E 38 31               A   902    			JR		C,ExitNow			;it is neither a valid number or a valid drive, abort
+                           A   903    
+C07630 4F                  A   904    			LD		C,A
+C07631 FD7E7D              A   905    			LD		A,(IY +Drive)
+C07634 A7                  A   906    			AND		A
+C07635 79                  A   907    			LD		A,C
+C07636 C0                  A   908    			RET		NZ				;second drive designation, abort
+                           A   909    
+C07637 FD777D              A   910    			LD		(IY +Drive),A			;done processing second character
+C0763A 04                  A   911    			INC		B
+C0763B 05                  A   912    			DEC		B
+C0763C 28 23               A   913    			JR		Z,ExitNow
+                           A   914    
+                           A   915    
+                           A   916    ;	look at the third digit
+                           A   917    
+C0763E 23                  A   918    Check3rdChar:		INC		HL
+C0763F 7E                  A   919    			LD		A,(HL)
+C07640 CD 9B 76 C0         A   920    			CALL		CheckForUserDigit
+                           A   921    
+C07644 38 12               A   922    			JR		C,NotUser3
+                           A   923    
+C07646 4F                  A   924    			LD		C,A
+                           A   925    
+C07647 FD7E7F              A   926    			LD		A,(IY +FirstDigit)
+C0764A A7                  A   927    			AND		A
+                           A   928    
+C0764B 79                  A   929    			LD		A,C
+C0764C 28 05               A   930    			JR		Z,PutDigit
+                           A   931    
+C0764E FD777E              A   932    			LD		(IY +SecondDigit),A
+C07651 18 0E               A   933    			JR		ExitNow
+                           A   934    
+                           A   935    
+C07653 FD777F              A   936    PutDigit:		LD		(IY +FirstDigit),A		;put second user digit into place
+C07656 18 09               A   937    			JR		ExitNow				;check no more than three characters
+                           A   938    
+                           A   939    
+C07658 CD A2 76 C0         A   940    NotUser3:		CALL		CheckForDrive
+                           A   941    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  20
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+C0765C 38 03               A   942    			JR		C,ExitNow			;it is neither a valid number or a valid drive, abort
+                           A   943    
+C0765E FD777D              A   944    			LD		(IY +Drive),A			;done processing third chararcter
+                           A   945    
+C07661 FD7E7D              A   946    ExitNow:		LD		A,(IY +Drive)
+C07664 A7                  A   947    			AND		A
+C07665 28 09               A   948    			JR		Z,DoUser			;no user was specified
+                           A   949    
+C07667 D641                A   950    			SUB		'A'
+C07669 5F                  A   951    			LD		E,A
+C0766A 0E0E                A   952    			LD		C,14				;Select Disk
+C0766C CD 19 75 C0         A   953    			CALL		Go_To_Xdos
+                           A   954    
+C07670 FD7E7F              A   955    DoUser:			LD		A,(IY +FirstDigit)
+C07673 A7                  A   956    			AND		A
+C07674 C8                  A   957    			RET		Z				;no drive was assigned
+                           A   958    
+C07675 D630                A   959    			SUB		'0'
+C07677 5F                  A   960    			LD		E,A
+C07678 1600                A   961    			LD		D,0
+                           A   962    
+C0767A FD7E7E              A   963    			LD		A,(IY +SecondDigit)
+C0767D A7                  A   964    			AND		A
+C0767E 28 0B               A   965    			JR		Z,CheckUser			;just one digit
+                           A   966    
+C07680 D630                A   967    			SUB		'0'
+C07682 6F                  A   968    			LD		L,A
+C07683 2600                A   969    			LD		H,00
+                           A   970    
+C07685 160A                A   971    			LD		D,10
+C07687 ED5C                A   972    			MLT		DE
+                           A   973    
+C07689 19                  A   974    			ADD		HL,DE				;HL=binary user number
+                           A   975    
+C0768A EB                  A   976    			EX		DE,HL				;DE = binary user number
+                           A   977    
+C0768B 21F0FFFF            A   978    CheckUser:		LD		HL,-16
+C0768F 19                  A   979    			ADD		HL,DE
+C07690 D8                  A   980    			RET		C				;abort now
+                           A   981    
+C07691 3EF0                A   982    			LD		A,0F0h
+C07693 DDA616              A   983    			AND		(IX +PD_Drive_User)
+C07696 B3                  A   984    			OR		E
+C07697 DD7716              A   985    			LD		(IX +PD_Drive_User),A		;set the user #
+C0769A C9                  A   986    			RET
+                           A   987    
+                           A   988    
+C0769B FE30                A   989    CheckForUserDigit:	CP		'0'
+C0769D D8                  A   990    			RET		C				;less than "0"
+                           A   991    
+C0769E FE3A                A   992    			CP		'9' +1
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  21
+
+                                  TMP.ASM	Terminal Message Processor and Submit Processor for MP/M
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\tmp.asm
+C076A0 3F                  A   993    			CCF
+C076A1 C9                  A   994    			RET						;more than "9"
+                           A   995    
+                           A   996    
+C076A2 FE61                A   997    CheckForDrive:		CP		'a'
+C076A4 38 06               A   998    			JR		C,AlreadyUpperCase
+                           A   999    
+C076A6 FE7B                A  1000    			CP		'z' +1
+C076A8 30 02               A  1001    			JR		NC,AlreadyUpperCase
+                           A  1002    
+C076AA EE20                A  1003    			XOR		20h
+                           A  1004    		;	RES		5,A				;force upper case
+                           A  1005    
+C076AC FE41                A  1006    AlreadyUpperCase:	CP		'A'
+C076AE D8                  A  1007    			RET		C				;less than "A"
+                           A  1008    
+C076AF FE51                A  1009    			CP		'P' +1
+C076B1 3F                  A  1010    			CCF
+C076B2 C9                  A  1011    			RET						;more than "P"
+                           A  1012    
+
+
+Errors: 0
+Warnings: 0
+Lines Assembled: 1652

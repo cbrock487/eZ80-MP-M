@@ -1,0 +1,1149 @@
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   1
+
+
+PC     Object              I  Line    Source 
+                           A     1    ;		subttl	XIOS character I/O module for eZ80 MP/M II
+                           A     2    
+                           A     3    
+                           A     4    	.comment "
+                           A     5    
+                           A     6    26 Feb 2025 update:
+                           A     7    
+                           A     8    This is the version that is I/O mapped, uses CPU I/O instructions for the SCC. Prior version used C
+                           A     9    CS0. The SCCs are referenced with memory instructions that version.
+                           A    10    
+                           A    11    Dec 2023 update:
+                           A    12    
+                           A    13    
+                           A    14    I had an interest to change the serial ports design so that one can connect up cables to the DB9 po
+                           A    15    
+                           A    16    First, hardware changes were made: I added input and ouput lines to fully comply with a standard DT
+                           A    17    supported anymore since modem-specific applications such as bulletin boards aren't used anymore.
+                           A    18    
+                           A    19    Then I discovered that when putting the SCC in Auto Enables handshake mode, DCD inhibits the SCC Re
+                           A    20    to control just the Transmitter. So, I disabled the Auto Enables feature and implemented Ext/Status
+                           A    21    handshaking
+                           A    22    
+                           A    23    Per RS-232 specs, in ordinary applications, one side of a connection is supposed to be a DTE and th
+                           A    24    for this. I changed the DB-25 end on Wyse terminals to use the DCE port instead of its DTE port. -n
+                           A    25    can be used for flow control handshaking.
+                           A    26    
+                           A    27    USB serial ports, like PC serial ports are always implemented as DTE ports. The RS-232 spec solutio
+                           A    28    Null Modem adapters as well as RS-232 serial 'Modem' cables are all wired exactly the same. To conn
+                           A    29    a Null Modem adapter.
+                           A    30    
+                           A    31    I also changed the source PCLK for the SCC to an oscillator of 18.432 Mhz. This supports all serial
+                           A    32    
+                           A    33    
+                           A    34    	Theory of operation for this serial driver.
+                           A    35    
+                           A    36    Features:
+                           A    37    
+                           A    38    *	100% interrupt driven (event driven)
+                           A    39    
+                           A    40    *	characters are stored in a ring buffer utilizing separate In & Out tracking pointers
+                           A    41    
+                           A    42    *	variable-size buffers on a per-port basis and can be any power of 2 size up to 65,535 bytes. Co
+                           A    43    
+                           A    44    *	100% of code and data is in system bank or anywhere in RAM, eliminating memory usage in common 
+                           A    45    
+                           A    46    *	Begining address of any buffer need not start at any specifc address boundry
+                           A    47    
+                           A    48    *	Buffer threshhold is settable on a per-buffer basis
+                           A    49    
+                           A    50    
+                           A    51    The older serial port driver this replaces had these limitations:
+                           A    52    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   2
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+                           A    53    Although buffers were stored in system bank, all code was contained in common memory.
+                           A    54    Buffer addresses had to be located on address boundries.
+                           A    55    All buffers had to be the same size.
+                           A    56    Buffer size was limited to 256 bytes.
+                           A    57    Although buffer overruns did no damage, they weren't logged at all.
+                           A    58    Buffer threshhold was fixed as the same for all buffers
+                           A    59    
+                           A    60    
+                           A    61    Operation & rules:
+                           A    62    
+                           A    63    Buffer addresses are built dynamically at each usage and not actually stored in memory. This is bec
+                           A    64    masked to insure that the pointer is never out of range.
+                           A    65    
+                           A    66    The size of any buffer has to be a power of 2: 16, 32,1024, etc thru 65,535.
+                           A    67    
+                           A    68    		"
+                           A    69    
+                           A    72    	list
+                           A    73    
+                           A    74    	external	ReadyListRoot,Dispatcher,DoFlagSet,DoFlagWait,Xdos.ADL,XdosIX.ADL
+                           A    75    
+                           A    76    	public		SCCinit,UART0intr,UART1intr,SCC0intr,SCC1intr
+                           A    77    
+                           A    78    
+                           A    79    
+                           A    80    ;	Buffer size equates
+                           A    81    
+       00000020            A    82    Con0rxBufSize		equ	32
+       00000020            A    83    Con1rxBufSize		equ	32
+       00000020            A    84    Con2rxBufSize		equ	32
+       00000020            A    85    Con3rxBufSize		equ	32
+       00000020            A    86    Con4rxBufSize		equ	32
+       00000400            A    87    Con5rxBufSize		equ	1024
+                           A    88    
+       00000400            A    89    Con0txBufSize		equ	1024
+       00000400            A    90    Con1txBufSize		equ	1024
+       00000400            A    91    Con2txBufSize		equ	1024
+       00000400            A    92    Con3txBufSize		equ	1024
+       00000400            A    93    Con4txBufSize		equ	1024
+       00000400            A    94    Con5txBufSize		equ	1024
+                           A    95    
+                           A    96    
+                           A    97    
+                           A    98    ;	ring buffers
+                           A    99    
+                           A   100    	COMMENT	"
+                           A   101    
+                           A   102    Con0txBuffer		equ	Console_Buffers_Bank			;Console_Buffers_Bank defined in OSopts.equ
+                           A   103    Con0rxBuffer		equ	Con0txBuffer +Con0txBufSize
+                           A   104    
+                           A   105    Con1txBuffer		equ	Con0rxBuffer +Con0rxBufSize
+                           A   106    Con1rxBuffer		equ	Con1txBuffer +Con1txBufSize
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   3
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+                           A   107    
+                           A   108    Con2txBuffer		equ	Con1rxBuffer +Con1rxBufSize
+                           A   109    Con2rxBuffer		equ	Con2txBuffer +Con2txBufSize
+                           A   110    
+                           A   111    Con3txBuffer		equ	Con2rxBuffer +Con2rxBufSize	
+                           A   112    Con3rxBuffer		equ	Con3txBuffer +Con3txBufSize
+                           A   113    
+                           A   114    Con4txBuffer		equ	Con3rxBuffer +Con3rxBufSize
+                           A   115    Con4rxBuffer		equ	Con4txBuffer +Con4txBufSize
+                           A   116    
+                           A   117    Con5txBuffer		equ	Con4rxBuffer +Con4rxBufSize	
+                           A   118    Con5rxBuffer		equ	Con5txBuffer +Con5txBufSize
+                           A   119    
+                           A   120    	"
+                           A   121    
+       00000037            A   122    FIFO_variables_size			equ	55
+                           A   123    
+                           A   124    
+                           A   125    ;		index offset equates
+                           A   126    
+       00000000            A   127    Tx_XDOS_Flag_number			equ	0
+       00000001            A   128    Rx_XDOS_Flag_number			equ	1
+                           A   129    
+       00000002            A   130    Tx_Data_Register			equ	2
+       00000005            A   131    Rx_Data_Register			equ	5
+       00000008            A   132    Interrupt_Enable_Register		equ	8
+       0000000B            A   133    Interrupt_Identification_Register	equ	11
+       0000000E            A   134    Modem_Status_Register			equ	14
+       00000011            A   135    Line_Status_Register			equ	17
+       00000011            A   136    SCC_Command_Register			equ	17
+                           A   137    
+       00000014            A   138    Tx_buffer_size_mask			equ	20
+       00000017            A   139    Tx_buffer_threshold			equ	23			;threshold -used only for transmitters	
+       0000001A            A   140    Tx_buffer_base_address			equ	26
+       0000001D            A   141    Tx_in_index				equ	29			;buffer insert pointer
+       00000020            A   142    Tx_out_index				equ	32			;buffer retrieve pointer
+       00000023            A   143    Tx_character_count			equ	35
+       00000026            A   144    Tx_FIFO_capacity			equ	38
+       00000027            A   145    Tx_FIFO_count				equ	39
+                           A   146    
+       00000028            A   147    Rx_buffer_size_mask			equ	40
+       0000002B            A   148    Rx_buffer_base_address			equ	43
+       0000002E            A   149    Rx_in_index				equ	46			;RX buffer insert pointer
+       00000031            A   150    Rx_out_index				equ	49			;Rx buffer retrieve pointer
+       00000034            A   151    Rx_character_count			equ	52
+                           A   152    
+                           A   153    
+                           A   154    	section		ROMstart					;locate this initialization code in ROM
+                           A   155    
+                           A   156    	.assume 	ADL = ADL_mode
+                           A   157    
+                           A   158    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   4
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+                           A   159    ;	initialize the Zilog SCCs. The eZ80's serial ports are initialized at the same time all other i
+                           A   160    
+100240 3E04                A   161    SCCinit:		LD		A,4				;number of register blasts in the table
+100242 21 55 02 10         A   162    			LD		HL,SCCinitTable
+100246 0600                A   163    			LD		B,00				;upper part of the byte counter
+                           A   164    
+100248 ED17                A   165    Register_blast:		LD		DE,(HL)				;read in the I/O port address from the table, worki
+10024A 23                  A   166    			INC		HL
+10024B 23                  A   167    			INC		HL
+10024C 23                  A   168    			INC		HL
+10024D 4E                  A   169    			LD		C,(HL)				;load B with the byte count
+10024E 23                  A   170    			INC		HL
+10024F EDC3                A   171    			OTIRX						;read in the reigster value from the table and write it to 
+                           A   172    
+100251 3D                  A   173    			DEC		A
+100252 20 F4               A   174    			JR		NZ,Register_blast
+                           A   175    
+100254 C9                  A   176    			RET
+                           A   177    
+                           A   178    
+100255 222000              A   179    SCCinitTable:		dw24		SCC0_A_Command
+100258 18                  A   180    			db		2 *12				;12 register loads
+100259 09C0                A   181    			db		WR9,%C0				;Force Harware Reset, Master Int Enable, Vector Includes St
+10025B 0444                A   182    			db		WR4,%44				;X16 Clock Mode,1 Stop Bit
+10025D 05EA                A   183    			db		WR5,%EA				;DTR true, 8 bits per char, Tx Enable, RTS True
+10025F 0113                A   184    			db		WR1,%13				;Int On All Rx Characters, Tx Enable and Ext Int Enable
+100261 0F28                A   185    			db		WR15,%28			;CTS IE, DCD IE, Point to WR7' (next)
+100263 0760                A   186    			db		WR7,%60				;WR7': Extended Read Enable (ESCC only; 85C30 is different)
+100265 0B50                A   187    			db		WR11,%50			;Rx Clk = BR output  Tx Clk = BR output
+100267 0C03                A   188    			db		WR12,03				;14 low byte of baud rate generator, 03 = 115,200 bps using
+100269 0D00                A   189    			db		WR13,00				;high byte baud rate generator
+10026B 0E03                A   190    			db		WR14,03				;BR source is PCLK, BR enable
+10026D 03C1                A   191    			db		WR3,%C1				;Rx 8 bits, Auto Enables off, Rx enable
+10026F 0200                A   192    			db		WR2,00				;Interrupt Vector
+                           A   193    
+100271 202000              A   194    			dw24		SCC0_B_Command
+100274 16                  A   195    			db		2 *11				;11 register loads
+100275 0444                A   196    			db		WR4,%44				;X16 Clock Mode,1 Stop Bit
+100277 05EA                A   197    			db		WR5,%EA				;DTR true, 8 bits per char, Tx Enable, RTS True
+100279 0113                A   198    			db		WR1,%13				;Int On All Rx Characters, Tx Enable and Ext Int Enable
+10027B 0F28                A   199    			db		WR15,%28			;CTS IE, DCD IE
+10027D 0760                A   200    			db		WR7,%60				;WR7': Extended Read Enable (ESCC only; 85C30 is different)
+10027F 0B50                A   201    			db		WR11,%50			;Rx Clk = BR output  Tx Clk = BR output
+100281 0C03                A   202    			db		WR12,03				;14 low byte of baud rate generator, 03 = 115,200 bps using
+100283 0D00                A   203    			db		WR13,00				;high byte baud rate generator: for 18.4320 mHz
+100285 0E03                A   204    			db		WR14,03				;BR source is PCLK, BR enable
+100287 03C1                A   205    			db		WR3,%C1				;Rx 8 bits, Auto Enables off, Rx enable
+100289 0909                A   206    			db		WR9,09				;Master Int Enable is set, VIS is se. Software IAck not set
+                           A   207    
+10028B 322000              A   208    			dw24		SCC1_A_Command
+10028E 18                  A   209    			db		2 *12				;12 register loads
+10028F 09C0                A   210    			db		WR9,%C0				;Force Harware Reset, Master Int Enable, Vector Includes St
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   5
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+100291 0444                A   211    			db		WR4,%44				;X16 Clock Mode,1 Stop Bit
+100293 05EA                A   212    			db		WR5,%EA				;DTR true, 8 bits per char, Tx Enable, RTS True
+100295 0113                A   213    			db		WR1,%13				;Int On All Rx Characters, Tx Enable and Ext Int Enable
+100297 0F28                A   214    			db		WR15,%28			;CTS IE, DCD IE, Point to WR7' (next)
+100299 0740                A   215    			db		WR7,%40				;WR7': Extended Read Enable Tx FIFO Empty (ESCC only; 85C30
+10029B 0B50                A   216    			db		WR11,%50			;Rx Clk = BR output  Tx Clk = BR output
+10029D 0C03                A   217    			db		WR12,03				;14 low byte of baud rate generator, 03 = 115,200 bps using
+10029F 0D00                A   218    			db		WR13,00				;high byte baud rate generator
+1002A1 0E03                A   219    			db		WR14,03				;BR source is PCLK, BR enable
+1002A3 03C1                A   220    			db		WR3,%C1				;Rx 8 bits, Auto Enables off, Rx enable
+1002A5 0200                A   221    			db		WR2,00				;Interrupt Vector
+                           A   222    
+1002A7 302000              A   223    			dw24		SCC1_B_Command
+1002AA 16                  A   224    			db		2 *11				;11 register loads
+1002AB 0444                A   225    			db		WR4,%44				;X16 Clock Mode,1 Stop Bit
+1002AD 05EA                A   226    			db		WR5,%EA				;DTR true, 8 bits per char, Tx Enable, RTS True
+1002AF 0113                A   227    			db		WR1,%13				;Int On All Rx Characters, Tx Enable and Ext Int Enable
+1002B1 0F28                A   228    			db		WR15,%28			;CTS IE, DCD IE
+1002B3 0760                A   229    			db		WR7,%60				;WR7': Extended Read Enable (ESCC only; 85C30 is different)
+1002B5 0B50                A   230    			db		WR11,%50			;Rx Clk = BR output  Tx Clk = BR output
+1002B7 0C0D                A   231    			db		WR12,13				;14 low byte of baud rate generator, 03 = 115,200 bps using
+1002B9 0D00                A   232    			db		WR13,00				;high byte baud rate generator: for 18.4320 mHz
+1002BB 0E03                A   233    			db		WR14,03				;BR source is PCLK, BR enable
+1002BD 03C1                A   234    			db		WR3,%C1				;Rx 8 bits, Auto Enables off, Rx enable
+1002BF 0909                A   235    			db		WR9,09				;Master Int Enable is set, VIS is se. Software IAck not set
+                           A   236    
+                           A   237    
+                           A   238    ;	Transmit and Receive fifo variables	Each entry supports both transmit and receive for the same 
+                           A   239    
+                           A   240    	section		System_Bank					;code is currently in System Bank, buffers are located 
+                           A   241    
+C01DAD                     A   242    Con0txBuffer		ds	Con0txBufSize				;these consume less than 4K in System Bank
+C021AD                     A   243    Con0rxBuffer		ds	Con0rxBufSize
+                           A   244    
+C021CD                     A   245    Con1txBuffer		ds	Con1txBufSize
+C025CD                     A   246    Con1rxBuffer		ds	Con1rxBufSize
+                           A   247    
+C025ED                     A   248    Con2txBuffer		ds	Con2txBufSize
+C029ED                     A   249    Con2rxBuffer		ds	Con2rxBufSize
+                           A   250    
+C02A0D                     A   251    Con3txBuffer		ds	Con3txBufSize	
+C02E0D                     A   252    Con3rxBuffer		ds	Con3rxBufSize
+                           A   253    
+C02E2D                     A   254    Con4txBuffer		ds	Con4txBufSize
+C0322D                     A   255    Con4rxBuffer		ds	Con4rxBufSize
+                           A   256    
+C0324D                     A   257    Con5txBuffer		ds	Con5txBufSize	
+C0364D                     A   258    Con5rxBuffer		ds	Con5rxBufSize
+                           A   259    
+                           A   260    
+C03A4D                     A   261    FIFO_variables_table:
+C03A4D 03                  A   262    UART0_FIFO_variables:	db		3				;Console 0 XDOS Tx flag number
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   6
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+C03A4E 04                  A   263    			db		4				;Console 0 XDOS Rx flag number
+                           A   264    
+C03A4F C00000              A   265    			dw24		UART0_THR
+C03A52 C00000              A   266    			dw24		UART0_RBR
+C03A55 C10000              A   267    			dw24		UART0_IER
+C03A58 C20000              A   268    			dw24		UART0_IIR
+C03A5B C60000              A   269    			dw24		UART0_MSR
+C03A5E C50000              A   270    			dw24		UART0_LSR
+                           A   271    
+C03A61 FF0300              A   272    			dw24		Con0txBufSize -1		;Tx buffer size mask  -needs to be a power of 2 min
+C03A64 200000              A   273    			dw24		Con0txBufSize /32		;buffer size threshold
+C03A67 AD1DC0              A   274    			dw24		Con0txBuffer			;base address of Tx ring buffer for this port
+C03A6A 000000              A   275    			dw24		000000				;Tx ring buffer IN pointer
+C03A6D 000000              A   276    			dw24		000000				;Tx ring buffer OUT pointer
+C03A70 000000              A   277    			dw24		000000				;quantity of characters in Tx ring buffer
+C03A73 10                  A   278    			db		16				;Tx_FIFO_capacity
+C03A74                     A   279    			ds		1				;Tx_FIFO_count
+                           A   280    
+C03A75 1F0000              A   281    			dw24		Con0rxBufSize -1		;Rx buffer size mask  -needs to be a power of 2 min
+C03A78 AD21C0              A   282    			dw24		Con0rxBuffer			;base address of Rx ring buffer for this port
+C03A7B 000000              A   283    			dw24		000000				;Rx ring buffer IN pointer
+C03A7E 000000              A   284    			dw24		000000				;Rx ring buffer OUT pointer
+C03A81 000000              A   285    			dw24		000000				;quantity of characters in Rx ring buffer character
+                           A   286    
+                           A   287    
+C03A84 05                  A   288    UART1_FIFO_variables:	db		5				;Console 1 XDOS Tx flag number
+C03A85 06                  A   289    			db		6				;Console 1 XDOS Rx flag number
+                           A   290    
+C03A86 D00000              A   291    			dw24		UART1_THR			;Tx Holding Register
+C03A89 D00000              A   292    			dw24		UART1_RBR			;Rx Buffer Register
+C03A8C D10000              A   293    			dw24		UART1_IER			;Interrupt Enable Register
+C03A8F D20000              A   294    			dw24		UART1_IIR			;
+C03A92 D60000              A   295    			dw24		UART1_MSR
+C03A95 D50000              A   296    			dw24		UART1_LSR
+                           A   297    
+C03A98 FF0300              A   298    			dw24		Con1txBufSize -1		;Tx buffer size mask  -needs to be a power of 2 min
+C03A9B 200000              A   299    			dw24		Con1txBufSize /32		;buffer size threshold
+C03A9E CD21C0              A   300    			dw24		Con1txBuffer			;base address of Tx ring buffer for this port
+C03AA1 000000              A   301    			dw24		000000				;Tx ring buffer IN pointer
+C03AA4 000000              A   302    			dw24		000000				;Tx ring buffer OUT pointer
+C03AA7 000000              A   303    			dw24		000000				;quantity of characters in Tx ring buffer
+C03AAA 10                  A   304    			db		16				;Tx_FIFO_capacity
+C03AAB                     A   305    			ds		1				;Tx_FIFO_count
+                           A   306    
+C03AAC 1F0000              A   307    			dw24		Con1rxBufSize -1		;Rx buffer size mask  -needs to be a power of 2 min
+C03AAF CD25C0              A   308    			dw24		Con1rxBuffer			;base address of Rx ring buffer for this port
+C03AB2 000000              A   309    			dw24		000000				;Rx ring buffer IN pointer
+C03AB5 000000              A   310    			dw24		000000				;Rx ring buffer OUT pointer
+C03AB8 000000              A   311    			dw24		000000				;quantity of characters in Rx ring buffer character
+                           A   312    
+                           A   313    
+C03ABB 07                  A   314    SCC0_A_FIFO_variables:	db		7				;Console 0 XDOS Tx flag number
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   7
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+C03ABC 08                  A   315    			db		8				;Console 0 XDOS Rx flag number
+                           A   316    
+C03ABD 232000              A   317    			dw24		SCC0_A_Data
+C03AC0 232000              A   318    			dw24		SCC0_A_Data
+C03AC3 232000              A   319    			dw24		SCC0_A_Data
+C03AC6                     A   320    			ds		3
+C03AC9                     A   321    			ds		3
+C03ACC 222000              A   322    			dw24		SCC0_A_Command
+                           A   323    
+C03ACF FF0300              A   324    			dw24		Con2txBufSize -1		;Tx buffer size mask  -needs to be a power of 2 min
+C03AD2 200000              A   325    			dw24		Con2txBufSize /32		;buffer size threshold
+C03AD5 ED25C0              A   326    			dw24		Con2txBuffer			;base address of Tx ring buffer for this port
+C03AD8 000000              A   327    			dw24		000000				;Tx ring buffer IN pointer
+C03ADB 000000              A   328    			dw24		000000				;Tx ring buffer OUT pointer
+C03ADE 000000              A   329    			dw24		000000				;quantity of characters in Tx ring buffer
+C03AE1 04                  A   330    			db		4				;Tx_FIFO_capacity
+C03AE2 00                  A   331    			db		0				;Tx_FIFO_count
+                           A   332    
+C03AE3 1F0000              A   333    			dw24		Con2rxBufSize -1		;Rx buffer size mask  -needs to be a power of 2 min
+C03AE6 ED29C0              A   334    			dw24		Con2rxBuffer			;base address of Rx ring buffer for this port
+C03AE9 000000              A   335    			dw24		000000				;Rx ring buffer IN pointer
+C03AEC 000000              A   336    			dw24		000000				;Rx ring buffer OUT pointer
+C03AEF 000000              A   337    			dw24		000000				;quantity of characters in Rx ring buffer character
+                           A   338    
+                           A   339    
+C03AF2 09                  A   340    SCC0_B_FIFO_variables:	db		9				;Console 1 XDOS Tx flag number
+C03AF3 0A                  A   341    			db		10				;Console 1 XDOS Rx flag number
+                           A   342    
+C03AF4 212000              A   343    			dw24		SCC0_B_Data
+C03AF7 212000              A   344    			dw24		SCC0_B_Data
+C03AFA 212000              A   345    			dw24		SCC0_B_Data
+C03AFD                     A   346    			ds		3
+C03B00                     A   347    			ds		3
+C03B03 202000              A   348    			dw24		SCC0_B_Command
+                           A   349    
+C03B06 FF0300              A   350    			dw24		Con3txBufSize -1		;Tx buffer size mask  -needs to be a power of 2 min
+C03B09 200000              A   351    			dw24		Con3txBufSize /32		;buffer size threshold
+C03B0C 0D2AC0              A   352    			dw24		Con3txBuffer			;base address of Tx ring buffer for this port
+C03B0F 000000              A   353    			dw24		000000				;Tx ring buffer IN pointer
+C03B12 000000              A   354    			dw24		000000				;Tx ring buffer OUT pointer
+C03B15 000000              A   355    			dw24		000000				;quantity of characters in Tx ring buffer
+C03B18 04                  A   356    			db		4				;Tx_FIFO_capacity
+C03B19                     A   357    			ds		1				;Tx_FIFO_count
+                           A   358    
+C03B1A 1F0000              A   359    			dw24		Con3rxBufSize -1		;Rx buffer size mask  -needs to be a power of 2 min
+C03B1D 0D2EC0              A   360    			dw24		Con3rxBuffer			;base address of Rx ring buffer for this port
+C03B20 000000              A   361    			dw24		000000				;Rx ring buffer IN pointer
+C03B23 000000              A   362    			dw24		000000				;Rx ring buffer OUT pointer
+C03B26 000000              A   363    			dw24		000000				;quantity of characters in Rx ring buffer character
+                           A   364    
+C03B29 0B                  A   365    SCC1_A_FIFO_variables:	db		11				;Console 0 XDOS Tx flag number
+C03B2A 0C                  A   366    			db		12				;Console 0 XDOS Rx flag number
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   8
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+                           A   367    
+C03B2B 332000              A   368    			dw24		SCC1_A_Data
+C03B2E 332000              A   369    			dw24		SCC1_A_Data
+C03B31 332000              A   370    			dw24		SCC1_A_Data
+C03B34                     A   371    			ds		3
+C03B37                     A   372    			ds		3
+C03B3A 322000              A   373    			dw24		SCC1_A_Command
+                           A   374    
+C03B3D FF0300              A   375    			dw24		Con4txBufSize -1		;Tx buffer size mask  -needs to be a power of 2 min
+C03B40 200000              A   376    			dw24		Con4txBufSize /32		;buffer size threshold
+C03B43 2D2EC0              A   377    			dw24		Con4txBuffer			;base address of Tx ring buffer for this port
+C03B46 000000              A   378    			dw24		000000				;Tx ring buffer IN pointer
+C03B49 000000              A   379    			dw24		000000				;Tx ring buffer OUT pointer
+C03B4C 000000              A   380    			dw24		000000				;quantity of characters in Tx ring buffer
+C03B4F 04                  A   381    			db		4				;Tx_FIFO_capacity
+C03B50                     A   382    			ds		1				;Tx_FIFO_count
+                           A   383    
+C03B51 1F0000              A   384    			dw24		Con4rxBufSize -1		;Rx buffer size mask  -needs to be a power of 2 min
+C03B54 2D32C0              A   385    			dw24		Con4rxBuffer			;base address of Rx ring buffer for this port
+C03B57 000000              A   386    			dw24		000000				;Rx ring buffer IN pointer
+C03B5A 000000              A   387    			dw24		000000				;Rx ring buffer OUT pointer
+C03B5D 000000              A   388    			dw24		000000				;quantity of characters in Rx ring buffer character
+                           A   389    
+C03B60 0D                  A   390    SCC1_B_FIFO_variables:	db		13				;Console 1 XDOS Tx flag number
+C03B61 0E                  A   391    			db		14				;Console 1 XDOS Rx flag number
+                           A   392    
+C03B62 312000              A   393    			dw24		SCC1_B_Data
+C03B65 312000              A   394    			dw24		SCC1_B_Data
+C03B68 312000              A   395    			dw24		SCC1_B_Data
+C03B6B                     A   396    			ds		3
+C03B6E                     A   397    			ds		3
+C03B71 302000              A   398    			dw24		SCC1_B_Command
+                           A   399    
+C03B74 FF0300              A   400    			dw24		Con5txBufSize -1		;Tx buffer size mask  -needs to be a power of 2 min
+C03B77 200000              A   401    			dw24		Con5txBufSize /32		;buffer size threshold
+C03B7A 4D32C0              A   402    			dw24		Con5txBuffer			;base address of Tx ring buffer for this port
+C03B7D 000000              A   403    			dw24		000000				;Tx ring buffer IN pointer
+C03B80 000000              A   404    			dw24		000000				;Tx ring buffer OUT pointer
+C03B83 000000              A   405    			dw24		000000				;quantity of characters in Tx ring buffer
+C03B86 04                  A   406    			db		4				;Tx_FIFO_capacity
+C03B87                     A   407    			ds		1				;Tx_FIFO_count
+                           A   408    
+C03B88 FF0300              A   409    			dw24		Con5rxBufSize -1		;Rx buffer size mask  -needs to be a power of 2 min
+C03B8B 4D36C0              A   410    			dw24		Con5rxBuffer			;base address of Rx ring buffer for this port
+C03B8E 000000              A   411    			dw24		000000				;Rx ring buffer IN pointer
+C03B91 000000              A   412    			dw24		000000				;Rx ring buffer OUT pointer
+C03B94 000000              A   413    			dw24		000000				;quantity of characters in Rx ring buffer character
+                           A   414    
+                           A   415    
+                           A   416    
+                           A   417    ;	C O N S O L E	IN P U T    R O U T I N E S
+                           A   418    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   9
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+                           A   419    ;	ALL console routines execute in ADL 24 bit mode, however, each can be CALLed by either Z80 mode
+                           A   420    ;	All routines that have "ADL" appended to their labels here are required to be entered with suff
+                           A   421    
+                           A   422    ;	XIOS Console Input Status
+                           A   423    
+                           A   424    ;	Enter:	D = serial channel		Exit:	A = 00 if empty, FF if not. Z flag is set accordingly.
+                           A   425    
+                           A   426    	public		ConsoleStatusADL, ConsoleInputADL, ConsoleOutputADL, ConOutStatusADL
+                           A   427    	.assume		ADL = 1
+                           A   428    
+C03B97 1E37                A   429    ConsoleStatusADL:	LD		E,FIFO_variables_size		;MLT will zero Upper byte for ADD later
+C03B99 ED5C                A   430    			MLT		DE				;multiply the size of the each set of variables by the Console 
+                           A   431    
+C03B9B FD21 4D 3A C0       A   432    			LD		IY,FIFO_variables_table		;24-bit load
+C03BA0 FD19                A   433    			ADD		IY,DE				;calculate the 24-bit address of this channel's FIFO variab
+                           A   434    
+C03BA2 FD0734              A   435    			LD		BC,(IY +Rx_character_count)
+C03BA5 79                  A   436    			LD		A,C
+C03BA6 B0                  A   437    			OR		B
+C03BA7 5BC8                A   438    			RET.L		Z				;there are no characters in receive buffer
+                           A   439    
+C03BA9 3EFF                A   440    			LD		A,255
+C03BAB 5BC9                A   441    			RET.L						;count > 0 so RETurn with A = FF and NZ = true
+                           A   442    
+                           A   443    
+                           A   444    ;	XIOS Console Input
+                           A   445    
+                           A   446    ;	Enter:	D = serial channel		Exit:	A = received character
+                           A   447    
+C03BAD 1E37                A   448    ConsoleInputADL:	LD		E,FIFO_variables_size		;this 24-bit load takes care of Upper byte 
+C03BAF ED5C                A   449    			MLT		DE				;multiply the size of the each set of variables by the Console 
+                           A   450    
+C03BB1 FD21 4D 3A C0       A   451    			LD		IY,FIFO_variables_table		;24-bit load
+C03BB6 FD19                A   452    			ADD		IY,DE				;calculate the 24-bit address of this channel's fifo variab
+                           A   453    
+C03BB8 FD0734              A   454    			LD		BC,(IY +Rx_character_count)
+C03BBB 78                  A   455    			LD		A,B
+C03BBC B1                  A   456    			OR		A,C
+C03BBD 20 17               A   457    			JR		NZ,ConInReady
+                           A   458    
+                           A   459    
+                           A   460    ;	fall through to here when the receive buffer is empty. User process will be suspended until a c
+                           A   461    
+C03BBF F3                  A   462    ConInWait:		DI
+C03BC0 FD5E01              A   463    			LD		E,(IY +Rx_XDOS_Flag_number)
+C03BC3 FDCB01FE            A   464    			SET		7,(IY +Rx_XDOS_Flag_number)	;indicate the flag has been set
+C03BC7 0E84                A   465    			LD		C,132				;XDOS Flag Wait service
+                           A   466    
+C03BC9 FDE5                A   467    			PUSH		IY				;save the 24-bit pointer for this specifc transaction
+                           A   468    
+C03BCB 5BCD 43 10 C0       A   469    			CALL.IL		Xdos.ADL
+                           A   470    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  10
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+                           A   471    
+                           A   472    ;	back here when the flag has been set with IY pointing to the right Fifo variables
+                           A   473    
+C03BD0 F3                  A   474    		di
+C03BD1 FDE1                A   475    			POP		IY				;this transaction's IY pointer off SPL
+C03BD3 FD0734              A   476    			LD		BC,(IY +Rx_character_count)
+                           A   477    
+                           A   478    
+                           A   479    ;	console has a character ready for delivery to the user application decrement the character coun
+                           A   480    
+C03BD6 0B                  A   481    ConInReady:		DEC		BC
+C03BD7 FD0F34              A   482    			LD		(IY +Rx_character_count),BC	;decrement CharCount
+                           A   483    
+                           A   484    
+                           A   485    ;	now retrieve one character from the fifo
+                           A   486    
+C03BDA FD272B              A   487    ConIn1:			LD		HL,(IY +Rx_buffer_base_address)
+C03BDD FD0731              A   488    			LD		BC,(IY +Rx_out_index)		;get the out index in BC
+                           A   489    
+C03BE0 09                  A   490    			ADD		HL,BC				;HL = BufBaseAdr + OutIndex (current ring buffer value)
+C03BE1 03                  A   491    			INC		BC				;bump the Out pointer
+                           A   492    
+C03BE2 FD1728              A   493    			LD		DE,(IY +Rx_buffer_size_mask)	;the Out pointer always gets masked before savi
+                           A   494    
+C03BE5 79                  A   495    			LD		A,C
+C03BE6 A3                  A   496    			AND		A,E				;mask the low byte
+C03BE7 4F                  A   497    			LD		C,A
+                           A   498    
+C03BE8 78                  A   499    			LD		A,B
+C03BE9 A2                  A   500    			AND		A,D
+C03BEA 47                  A   501    			LD		B,A				;masking of all 16 bits is now done
+C03BEB FD0F31              A   502    			LD		(IY +Rx_out_index),BC		;store the new counter value in memory
+                           A   503    
+C03BEE 7E                  A   504    			LD		A,(HL)				;character is returned in A
+C03BEF FB                  A   505    	ei
+C03BF0 5BC9                A   506    			RET.L
+                           A   507    
+                           A   508    
+                           A   509    ;	Interrupt routine to process serial port receive buffer full interrupts
+                           A   510    
+                           A   511    ;	Enter:	E = FifoVars index
+                           A   512    
+                           A   513    ;	register usage:	HL = BufrBaseAdr, then ring buffer address
+                           A   514    ;			DE = buffer size mask
+                           A   515    ;			BC = char counter, then InIndex
+                           A   516    
+                           A   517    
+                           A   518    ;	Step 1:	bump the character count
+                           A   519    
+C03BF2 FD0734              A   520    RxDataReady:		LD		BC,(IY +Rx_character_count)
+C03BF5 FD1728              A   521    			LD		DE,(IY +Rx_buffer_size_mask)
+                           A   522    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  11
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+C03BF8 03                  A   523    			INC		BC				;bump the char count
+                           A   524    
+C03BF9 79                  A   525    			LD		A,C
+C03BFA A3                  A   526    			AND		A,E
+C03BFB 4F                  A   527    			LD		C,A				;mask the low byte
+                           A   528    
+C03BFC 78                  A   529    			LD		A,B
+C03BFD A2                  A   530    			AND		A,D
+C03BFE 47                  A   531    			LD		B,A				;masking of all 16 bits is now done
+                           A   532    
+                           A   533    
+                           A   534    ;	Step 2:	now test for one past max count		-if it is, then this is the highest we let the coun
+                           A   535    
+C03BFF 79                  A   536    			LD		A,C
+C03C00 B0                  A   537    			OR		A,B
+C03C01 28 3C               A   538    			JR		Z,RBFoverrun			;set Z flag for branch test below
+                           A   539    
+C03C03 FD0F34              A   540    			LD		(IY +Rx_character_count),BC	;store the new char count in memory
+                           A   541    
+                           A   542    
+                           A   543    ;	Step 3:	get the character from the Rx
+                           A   544    
+C03C06 FD0705              A   545    			LD		BC,(IY +Rx_Data_Register)
+C03C09 CB68                A   546    			BIT		5,B
+C03C0B 20 04               A   547    			JR		NZ,ItsAnSCCRx
+                           A   548    
+C03C0D ED78                A   549    			IN		A,(BC)				;get the received character from the ASC
+C03C0F 18 02               A   550    			JR		$F
+                           A   551    
+                           A   552    
+C03C11 ED78                A   553    ItsAnSCCRx:		IN		A,(BC)				;get the received character from the SCC
+                           A   554    
+                           A   555    
+                           A   556    ;	Step 4:	a place in the buffer is confirmed
+                           A   557    
+C03C13 FD272B              A   558    $$:			LD		HL,(IY +Rx_buffer_base_address)
+C03C16 FD072E              A   559    			LD		BC,(IY +Rx_in_index)
+C03C19 09                  A   560    			ADD		HL,BC
+C03C1A 77                  A   561    			LD		(HL),A				;put the character into the buffer
+                           A   562    
+C03C1B 03                  A   563    			INC		BC				;increment the In index for next time
+                           A   564    
+                           A   565    
+                           A   566    ;	Step 5:	apply the mask to InIndex
+                           A   567    
+C03C1C 79                  A   568    			LD		A,C
+C03C1D A3                  A   569    			AND		A,E
+C03C1E 4F                  A   570    			LD		C,A				;mask the low byte
+                           A   571    
+C03C1F 78                  A   572    			LD		A,B
+C03C20 A2                  A   573    			AND		A,D
+C03C21 47                  A   574    			LD		B,A				;masking of all 16 bits is now done
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  12
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+                           A   575    
+C03C22 FD0F2E              A   576    			LD		(IY +Rx_in_index),BC		;store the new value of In in memory
+                           A   577    
+C03C25 FDCB017E            A   578    			BIT		7,(IY +Rx_XDOS_Flag_number)
+C03C29 CA AB 3D C0         A   579    			JP		Z,InterruptQuietExit		;the Flag isn't waiting to be set
+                           A   580    
+C03C2D FDCB01BE            A   581    			RES		7,(IY +Rx_XDOS_Flag_number)
+C03C31 FD7E01              A   582    			LD		A,(IY +Rx_XDOS_Flag_number)
+C03C34 FD6F                A   583    			LD		IYL,A				;DoFlagSet in XDOS expects flag number in IYL
+C03C36 5BCD A6 1A C0       A   584    			CALL.IL		DoFlagSet
+                           A   585    
+C03C3B C3 85 14 C0         A   586    			JP		DispatchFromInt
+                           A   587    
+                           A   588    
+C03C3F 18 FE               A   589    RBFoverrun:	jr	$
+C03C41 FD0705              A   590    		LD		BC,(IY +Rx_Data_Register)
+C03C44 ED78                A   591    			IN		A,(BC)				;get the character from the Rx no matter what
+C03C46 C3 AB 3D C0         A   592    			JP		InterruptQuietExit
+                           A   593    
+                           A   594    
+                           A   595    
+                           A   596    ;	C O N S O L E	O U T P U T    R O U T I N E S
+                           A   597    
+                           A   598    ;	test output of console and printer ports specified in register D
+                           A   599    ;	not an XIOS entry point    -used by modem communication apps
+                           A   600    
+                           A   601    ;	enter:		D = Console #
+                           A   602    ;	returns:	00 = buffer full		FF = room for one more character
+                           A   603    
+C03C4A 1E37                A   604    ConOutStatusADL:	LD		E,FIFO_variables_size
+C03C4C ED5C                A   605    			MLT		DE				;multiply the size of the each set of variables by the Console 
+                           A   606    
+C03C4E FD21 4D 3A C0       A   607    			LD		IY,FIFO_variables_table		;24-bit load
+C03C53 FD19                A   608    			ADD		IY,DE				;calculate the 24-bit address of this channel's fifo variab
+                           A   609    
+                           A   610    
+                           A   611    ;	See if the count = mask. If so, then the char count is at max.
+                           A   612    
+C03C55 FD0723              A   613    			LD		BC,(IY +Tx_character_count)
+C03C58 FD2714              A   614    			LD		HL,(IY +Tx_buffer_size_mask)
+C03C5B F6FF                A   615    			OR		A,255				;clear Carry and setup for most likely outcome
+C03C5D ED42                A   616    			SBC		HL,BC
+C03C5F 5BC0                A   617    			RET.L		NZ
+                           A   618    
+C03C61 97                  A   619    			SUB		A,A
+C03C62 5BC9                A   620    			RET.L						;count = mask so RETurn with A = 00 and Z = true
+                           A   621    
+                           A   622    
+                           A   623    
+                           A   624    ;	XIOS Console Output
+                           A   625    
+                           A   626    ;	char count always reflects the count that has been sent for processing
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  13
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+                           A   627    ;	index pointers are incremented post-operation  -for the next pass
+                           A   628    
+                           A   629    ;	register usage:	HL = misc			DE = mask			BC = char count
+                           A   630    
+                           A   631    ;	Emter:		D = Console #		C = character
+                           A   632    
+                           A   633    ;	Step 1:	compute the base address for the fifo variables for IY
+                           A   634    
+                           A   635    
+C03C64 1E37                A   636    ConsoleOutputADL:	LD		E,FIFO_variables_size		;this 24-bit load takes care of Upper byte 
+C03C66 ED5C                A   637    			MLT		DE				;multiply the size of the each set of variables by the Console 
+                           A   638    
+C03C68 FD21 4D 3A C0       A   639    			LD		IY,FIFO_variables_table		;24-bit load
+C03C6D FD19                A   640    			ADD		IY,DE				;calculate the 24-bit address of this channel's fifo variab
+                           A   641    
+                           A   642    
+                           A   643    ;	Step 2:	increment the character count and store it	-test for count = 0 before incrementing the
+                           A   644    
+C03C6F F3                  A   645    			DI
+C03C70 FD1723              A   646    			LD		DE,(IY +Tx_character_count)	;get the character count in DE
+C03C73 7B                  A   647    			LD		A,E
+C03C74 B2                  A   648    			OR		A,D
+C03C75 79                  A   649    			LD		A,C				;move character to A
+C03C76 20 20               A   650    			JR		NZ,$F				;Tx buffer is not empty; go insert the character inot the R
+                           A   651    
+C03C78 FDCB036E            A   652    			BIT		5,(IY +Tx_Data_Register +1)	;test the High Byte of the Tx register to see if th
+C03C7C FD0711              A   653    			LD		BC,(IY +Line_Status_Register)	;load BC with the register to check TBE status 
+C03C7F 28 0E               A   654    			JR		Z,FoundUART_TX_BuffEmpty	;it's UART0 or UART1
+                           A   655    
+C03C81 ED60                A   656    			IN		H,(BC)
+C03C83 CB54                A   657    			BIT		2,H
+C03C85 28 11               A   658    			JR		Z,$F				;it isn't empty
+                           A   659    
+                           A   660    
+                           A   661    ;	serial port is an SCC and it is idle at this time. All that is needed is to just put the charac
+                           A   662    
+C03C87 DD64                A   663    			LD		IXH,IXH
+C03C89 03                  A   664    			INC		BC				;move BC to -> the SCC transmit register
+C03C8A ED79                A   665    			OUT		(BC),A				;send the character now to start the transmitter
+                           A   666    
+C03C8C FB                  A   667    			EI
+C03C8D 5BC9                A   668    			RET.L						;no need to adjust FIFO data -exit now
+                           A   669    
+                           A   670    
+                           A   671    ;	We found the UART transmitter idle, so put the character in the transmitter and then enable TBE
+                           A   672    
+C03C8F FD0708              A   673    FoundUART_TX_BuffEmpty:	LD		BC,(IY +Interrupt_Enable_Register)
+C03C92 ED68                A   674    			IN		L,(BC)
+C03C94 CBCD                A   675    			SET		1,L
+C03C96 ED69                A   676    			OUT		(BC),L				;turn on TBE interrupts on the UART and put the chracter in
+                           A   677    
+                           A   678    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  14
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+                           A   679    ;	The UART or SCC trasmitter is not empty, so store the character in the circular buffer in RAM
+                           A   680    
+                           A   681    ;	Enter:;	DE = character count
+                           A   682    ;		  A = character
+                           A   683    
+C03C98 13                  A   684    $$:			INC		DE
+C03C99 FD1F23              A   685    			LD		(IY+ Tx_character_count),DE	;store the new character count in memory
+                           A   686    
+                           A   687    
+                           A   688    ;	Step 3: add the last stored Index to the buffer base address
+                           A   689    
+C03C9C FD271A              A   690    			LD		HL,(IY +Tx_buffer_base_address)
+C03C9F FD071D              A   691    			LD		BC,(IY +Tx_in_index)
+C03CA2 09                  A   692    			ADD		HL,BC
+C03CA3 77                  A   693    			LD		(HL),A				;put the character into the buffer
+                           A   694    
+                           A   695    
+                           A   696    ;	Step 4:	increment the InIndex		
+                           A   697    ;		...and the transmitter is currently enabled, so no need to start the transmitter interrupts
+                           A   698    ;		now increment the In pointer and stash the character into the ring buffer
+                           A   699    
+C03CA4 FD2714              A   700    			LD		HL,(IY +Tx_buffer_size_mask)
+                           A   701    
+C03CA7 03                  A   702    			INC		BC				;bump InIndex
+                           A   703    
+C03CA8 79                  A   704    			LD		A,C
+C03CA9 A5                  A   705    			AND		A,L
+C03CAA 4F                  A   706    			LD		C,A
+                           A   707    
+C03CAB 78                  A   708    			LD		A,B		
+C03CAC A4                  A   709    			AND		A,H
+C03CAD 47                  A   710    			LD		B,A				;1masking of all 16 bits is now done
+C03CAE FD0F1D              A   711    			LD		(IY +Tx_in_index),BC		;store the new index value in memory for next time
+                           A   712    
+                           A   713    
+                           A   714    ;	Step 5:	last thing -see if we hit the count ceiling	-Carry will always be cleared because of pr
+                           A   715    
+C03CB1 ED52                A   716    			SBC		HL,DE				;compare the count to the mask which is the same thing as m
+C03CB3 28 03               A   717    			JR		Z,$F
+                           A   718    
+C03CB5 FB                  A   719    			EI
+C03CB6 5BC9                A   720    			RET.L						;all done
+                           A   721    
+                           A   722    
+                           A   723    ;	no more room at the Inn. Flag Wait this process to give time for the buffer to empty some
+                           A   724    
+C03CB8 FD5E00              A   725    $$:			LD		E,(IY +Tx_XDOS_Flag_number)
+C03CBB FDCB00FE            A   726    			SET		7,(IY +Tx_XDOS_Flag_number)	;indicate we're waiting for this flag to clear
+                           A   727    
+C03CBF 0E84                A   728    			LD		C,132				;Flag Wait
+C03CC1 C3 43 10 C0         A   729    			JP		Xdos.ADL
+                           A   730    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  15
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+                           A   731    
+                           A   732    ;	the Mode 2 interrupt vector table entry for the UARTs point here
+                           A   733    
+                           A   734    	external	DispatchFromInt, DispStack, ReadyListRoot.24
+                           A   735    
+C03CC5 DDE5                A   736    UART0intr:		PUSH		IX
+C03CC7 DD2A 49 1D C0       A   737    			LD		IX,(ReadyListRoot.24)
+                           A   738    
+C03CCC DD3E2D              A   739    			LD		(IX+ PD_IY_save),IY		;stash IY
+C03CCF FD21 4D 3A C0       A   740    			LD		IY,UART0_FIFO_variables
+C03CD4 18 0F               A   741    			JR		UART_ISR_common
+                           A   742    
+                           A   743    
+C03CD6 DDE5                A   744    UART1intr:		PUSH		IX
+C03CD8 DD2A 49 1D C0       A   745    			LD		IX,(ReadyListRoot.24)
+                           A   746    
+C03CDD DD3E2D              A   747    			LD		(IX+ PD_IY_save),IY
+C03CE0 FD21 84 3A C0       A   748    			LD		IY,UART1_FIFO_variables
+                           A   749    
+                           A   750    ;	at this point, AF and IX are saved on SPL, IY is saved in the PD. IX -> PD and IY -> fifo varia
+                           A   751    
+                           A   752    ;	both CPU interrupt routines execute from here
+                           A   753    
+                           A   754    
+C03CE5 DD2F27              A   755    UART_ISR_common:	LD		(IX +PD_HL_save),HL		;save HL
+C03CE8 E1                  A   756    			POP		HL
+C03CE9 DD2F2A              A   757    			LD		(IX +PD_IX_save),HL		;save IX
+                           A   758    
+C03CEC F5                  A   759    			PUSH		AF
+C03CED E1                  A   760    			POP		HL
+C03CEE DD2F1E              A   761    			LD		(IX +PD_AF_save),HL		;save AF
+                           A   762    
+C03CF1 DD1F24              A   763    			LD		(IX +PD_DE_save),DE		;stash DE
+C03CF4 DD0F21              A   764    			LD		(IX +PD_BC_save),BC		;stash BC	;alternate registers will be saved later, i
+                           A   765    
+                           A   766    
+                           A   767    ;	read the UART Interrupt Identification Register
+                           A   768    
+C03CF7 FD070B              A   769    			LD		BC,(IY +Interrupt_Identification_Register)
+C03CFA ED78                A   770    			IN		A,(BC)
+                           A   771    
+                           A   772    
+                           A   773    ;	vector according to the interrupt source that triggered the interrupt
+                           A   774    
+C03CFC 11070300            A   775    			LD		DE,%000307			;entry word size in D, mask in E
+C03D00 0F                  A   776    			RRCA						;Shift right one bit because these bits are in bits 3 ,2 an
+C03D01 A3                  A   777    			AND		E				;mask off everything else
+C03D02 5F                  A   778    			LD		E,A
+C03D03 ED5C                A   779    			MLT		DE				;multiply by 3 (entries in table are each 3 bytes)
+C03D05 21 0D 3D C0         A   780    			LD		HL,UARTintrTable
+C03D09 19                  A   781    			ADD		HL,DE
+C03D0A ED27                A   782    			LD		HL,(HL)
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  16
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+C03D0C E9                  A   783    			JP		(HL)				;calculate the 24-bit address and jump to it
+                           A   784    
+                           A   785    
+                           A   786    ;	each entry in this vector table for eZ80 UARTs is 3 bytes
+                           A   787    
+C03D0D 283DC0              A   788    UARTintrTable:		dw24		ModemStatus			;000
+C03D10 4D3DC0              A   789    			dw24		TxBufferEmpty			;001
+C03D13 F23BC0              A   790    			dw24		RxDataReady			;010
+C03D16 193DC0              A   791    			dw24		RxLineStatus			;011
+                           A   792    
+                           A   793    
+C03D19 FD070E              A   794    RxLineStatus:		LD		BC,(IY +Modem_Status_Register)
+C03D1C 0D                  A   795    			DEC		C				;change to point to the UART Line Status Register
+C03D1D ED78                A   796    			IN		A,(BC)
+                           A   797    
+C03D1F FD0705              A   798    			LD		BC,(IY +Rx_Data_Register)	;read in the apparently corrupted character
+C03D22 ED78                A   799    			IN		A,(BC)				;clear to stop further interrupts
+C03D24 C3 AB 3D C0         A   800    			JP		InterruptQuietExit
+                           A   801    
+                           A   802    
+                           A   803    ;	DTR/CTS flow control interrupt for UART0 and UART1. This is used to respond to the connected AS
+                           A   804    ;	The connected terminal is connected to our Clear To Send modem signal input
+                           A   805    
+C03D28 FD070E              A   806    ModemStatus:		LD		BC,(IY +Modem_Status_Register)
+C03D2B 3ED6                A   807    			LD		A,UART1_MSR
+C03D2D B9                  A   808    			CP		A,C
+C03D2E 28 05               A   809    			JR		Z,Uart1_ModemStatus
+                           A   810    
+                           A   811    
+                           A   812    ;	"Console", Uart0 in the Zilog Dev kit board, test CTS bit in UART register
+                           A   813    
+C03D30 ED7410              A   814    			TSTIO		%10
+C03D33 18 03               A   815    			JR		ModemStatusCommon
+                           A   816    
+                           A   817    
+                           A   818    ;	"Modem", Uart1 in the Zilog Dev Kit board must use DSR in UART register
+                           A   819    
+C03D35 ED7420              A   820    Uart1_ModemStatus:	TSTIO		%20				;test if any of the 4 control lines transitioned
+                           A   821    
+C03D38 FD4E08              A   822    ModemStatusCommon:	LD		C,(IY +Interrupt_Enable_Register)
+C03D3B 20 08               A   823    			JR		NZ,TurnTxBackON
+                           A   824    
+C03D3D ED78                A   825    			IN		A,(BC)
+C03D3F CB8F                A   826    			RES		1,A
+C03D41 ED79                A   827    			OUT		(BC),A				;disable transmitter empty interrupts
+C03D43 18 66               A   828    			JR		InterruptQuietExit
+                           A   829    
+                           A   830    
+C03D45 ED78                A   831    TurnTxBackON:		IN		A,(BC)
+C03D47 CBCF                A   832    			SET		1,A
+C03D49 ED79                A   833    			OUT		(BC),A				;enable transmitter empty interrupts
+C03D4B 18 5E               A   834    			JR		InterruptQuietExit
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  17
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+                           A   835    
+                           A   836    
+C03D4D FD7E26              A   837    TxBufferEmpty:		LD		A,(IY +Tx_FIFO_capacity)	;eZ80 UARTs FIFO size is 16, SCCs FIFO size
+C03D50 FD7727              A   838    			LD		(IY +Tx_FIFO_count),A		;reset the Tx FIFO fill counter
+                           A   839    
+C03D53 FD0723              A   840    			LD		BC,(IY +Tx_character_count)
+C03D56 78                  A   841    			LD		A,B
+C03D57 B1                  A   842    			OR		A,C
+C03D58 20 16               A   843    			JR		NZ,InsertIntoTxRAMbuffer	;more characters to transmit
+                           A   844    
+                           A   845    
+                           A   846    ;	TBE interrupt happened and the character count is 0, so disable Tx empty interrupts
+                           A   847    
+C03D5A FD0708              A   848    			LD		BC,(IY +Interrupt_Enable_Register)
+                           A   849    ;			BIT		6,B				;Memory I/O address
+C03D5D CB68                A   850    			BIT		5,B				;Detect if this is an SCC
+C03D5F 20 08               A   851    			JR		NZ,TxBufferEmpty_SCC
+                           A   852    
+                           A   853    
+                           A   854    ;	process for on-chip UART
+                           A   855    
+C03D61 ED78                A   856    			IN		A,(BC)
+C03D63 CB8F                A   857    			RES		1,A				;disable TBE interrupts because there are no more charcters to 
+C03D65 ED79                A   858    			OUT		(BC),A
+C03D67 18 42               A   859    			JR		InterruptQuietExit
+                           A   860    
+                           A   861    
+C03D69 0B                  A   862    TxBufferEmpty_SCC:	DEC		BC
+C03D6A 3E28                A   863    			LD		A,%28				;Reset Tx Int Pending
+C03D6C ED79                A   864    			OUT		(BC),A
+C03D6E 18 3B               A   865    			JR		InterruptQuietExit
+                           A   866    
+                           A   867    
+C03D70 0B                  A   868    InsertIntoTxRAMbuffer:	DEC		BC
+C03D71 FD0F23              A   869    			LD		(IY +Tx_character_count),BC
+                           A   870    
+                           A   871    
+                           A   872    ;	now retrieve one character from the FIFO
+                           A   873    
+C03D74 FD271A              A   874    			LD		HL,(IY +Tx_buffer_base_address)
+C03D77 FD1720              A   875    			LD		DE,(IY +Tx_out_index)
+C03D7A 19                  A   876    			ADD		HL,DE
+C03D7B 7E                  A   877    			LD		A,(HL)				;get the character into A
+                           A   878    
+C03D7C FD0702              A   879    			LD		BC,(IY +Tx_Data_Register)
+C03D7F CB68                A   880    			BIT		5,B				;detect whether UART or SCC
+C03D81 20 04               A   881    			JR		NZ,TxBufferNotEmpty_SCC
+                           A   882    
+C03D83 ED79                A   883    			OUT		(BC),A				;insert the character into the Transmit Holding Buffer of t
+C03D85 18 02               A   884    			JR		$F
+                           A   885    
+                           A   886    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  18
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+C03D87 ED79                A   887    TxBufferNotEmpty_SCC:	OUT		(BC),A				;put the character in the Tx data register of t
+                           A   888    
+C03D89 13                  A   889    $$:			INC		DE				;increment the index pointer by 1
+                           A   890    
+                           A   891    
+                           A   892    ;	now mask the index pointer
+                           A   893    
+C03D8A FD0714              A   894    			LD		BC,(IY +Tx_buffer_size_mask)
+                           A   895    	
+C03D8D 7B                  A   896    			LD		A,E				;DE has OutIndex
+C03D8E A1                  A   897    			AND		A,C
+C03D8F 5F                  A   898    			LD		E,A
+                           A   899    
+C03D90 7A                  A   900    			LD		A,D
+C03D91 A0                  A   901    			AND		A,B
+C03D92 57                  A   902    			LD		D,A
+                           A   903    
+C03D93 FD1F20              A   904    			LD		(IY +Tx_out_index),DE		;Index updated for next time
+                           A   905    
+C03D96 7B                  A   906    			LD		A,E
+C03D97 FDA614              A   907    			AND		A,(IY +Tx_buffer_size_mask)
+C03D9A FD7720              A   908    			LD		(IY +Tx_out_index),A		;Index updated for next time
+                           A   909    	
+C03D9D 7A                  A   910    			LD		A,D				;DE has OutIndex
+C03D9E FDA615              A   911    			AND		A,(IY +Tx_buffer_size_mask +1)
+C03DA1 FD7721              A   912    			LD		(IY +Tx_out_index +1),A		;index updated for next time
+                           A   913    
+C03DA4 FD0723              A   914    			LD		BC,(IY +Tx_character_count)
+C03DA7 78                  A   915    			LD		A,B
+C03DA8 B1                  A   916    			OR		A,C
+C03DA9 20 17               A   917    			JR		NZ,$F
+                           A   918    
+                           A   919     
+                           A   920    ;	uenable below to enable checking for a next bad address that the upcoming RET will vector to
+                           A   921    
+                           A   922    	IF	ValidRETIaddressCheck
+                           A   923    
+                           A   924    			LD		HL,0000
+                           A   925    			ADD		HL,SP
+                           A   926    
+                           A   927    			LD		A,02
+                           A   928    			CP		A,(HL)
+                           A   929    			JR		Z,InterruptQuietExit
+                           A   930    
+                           A   931    			INC		A
+                           A   932    			CP		A,(HL)
+                           A   933    			JR		Z,InterruptQuietExit
+                           A   934    
+                           A   935    			JR		$
+                           A   936    	ENDIF
+                           A   937    
+                           A   938    ;	count is now 0, our work is done. The next interrupt will turn off TBE interrupts
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  19
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+                           A   939    ;	to reduce Dispatches when a Tx event need not trigger immediate CPU resource for the sending pr
+                           A   940    
+C03DAB DD271E              A   941    InterruptQuietExit:	LD		HL,(IX +PD_AF_save)
+C03DAE E5                  A   942    			PUSH		HL
+C03DAF F1                  A   943    			POP		AF				;restore AF
+C03DB0 DD0721              A   944    			LD		BC,(IX +PD_BC_save)		;restore BC
+C03DB3 DD1724              A   945    			LD		DE,(IX +PD_DE_save)		;restore DE
+C03DB6 DD2727              A   946    			LD		HL,(IX +PD_HL_save)		;restore HL
+C03DB9 DD312D              A   947    			LD		IY,(IX +PD_IY_save)		;restore IY
+C03DBC DD372A              A   948    			LD		IX,(IX +PD_IX_save)		;restore IX
+C03DBF FB                  A   949    			EI
+C03DC0 5BC9                A   950    			RET.L
+                           A   951    
+                           A   952    
+                           A   953    ;	now check if the char count matches the threshold	CharCount is saved in HL
+                           A   954    
+C03DC2 FD2717              A   955    $$:			LD		HL,(IY +Tx_buffer_threshold)
+C03DC5 ED42                A   956    			SBC		HL,BC				;previous AND cleared Carry for us
+C03DC7 28 05               A   957    			JR		Z,AtTheshold
+                           A   958    
+C03DC9 FD3527              A   959    			DEC		(IY +Tx_FIFO_count)
+C03DCC 20 A2               A   960    			JR		NZ,InsertIntoTxRAMbuffer	;if we haven't exceeded 16 if UART or 4 if SCC, so 
+                           A   961    
+                           A   962    
+                           A   963    ;	Either the h/w buffer is full or the count matches the threshold. Now check if the flag is set 
+                           A   964    
+C03DCE FDCB007E            A   965    AtTheshold:		BIT		7,(IY +Tx_XDOS_Flag_number)
+C03DD2 28 D7               A   966    			JR		Z,InterruptQuietExit		;not set, we're on the way up filling the buffer
+                           A   967    
+C03DD4 FDCB00BE            A   968    			RES		7,(IY +Tx_XDOS_Flag_number)	;we're on the way down. Now clear it and tell XDOS
+C03DD8 FD7E00              A   969    			LD		A,(IY +Tx_XDOS_Flag_number)	;put the flag number in E for XDOS
+                           A   970    
+C03DDB FD6F                A   971    			LD		IYL,A
+C03DDD 5BCD A6 1A C0       A   972    			CALL.IL		DoFlagSet			;go to Commmon memory in Z80 land to finish
+                           A   973    
+C03DE2 C3 85 14 C0         A   974    			JP		DispatchFromInt
+                           A   975    
+                           A   976    
+                           A   977    ;	Since the SCC feature Auto Enables implements RTS in a purely accurate way, we can't use that f
+                           A   978    ;	SCC DCD pin is connected to DSR of the serial DB9 coonector
+                           A   979    ;	arrive with IY pointing to the specific SCC channel variables
+                           A   980    
+                           A   981    
+C03DE6 FD0711              A   982    ExternalStatusChange:	LD		BC,(IY +SCC_Command_Register)
+C03DE9 ED78                A   983    			IN		A,(BC)				;read in RR0 and isolate status of DCD (DSR line of RS-232 
+C03DEB CB5F                A   984    			BIT		3,A				;test state of just DCD
+                           A   985    
+C03DED 3E15                A   986    			LD		A,WR5 | %10			;reset External Status Interrupts and point to RR5 in one o
+C03DEF ED79                A   987    			OUT		(BC),A
+                           A   988    
+C03DF1 3EE2                A   989    			LD		A,%E2				;for WR5, disable the transmitter and keep both CTS DSR ass
+C03DF3 28 02               A   990    			JR		Z,DisableTx			;either or both CTS and DCD (DSR) are set; need to flow off
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  20
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+                           A   991    
+C03DF5 3EEA                A   992    			LD		A,%EA				;for WR5, re-enable the transmitter and keep both CTS DCD (
+                           A   993    
+C03DF7 ED79                A   994    DisableTx:		OUT		(BC),A				;to WR5
+C03DF9 18 B0               A   995    			JR		InterruptQuietExit
+                           A   996    
+                           A   997    
+                           A   998    ;	arrive here with IY -> respective SCC Command Register address
+                           A   999    
+C03DFB FD0711              A  1000    SCC_Reset_SRC:		LD		BC,(IY +SCC_Command_Register)
+C03DFE 3E30                A  1001    			LD		A,%30
+C03E00 ED79                A  1002    			OUT		(BC),A
+C03E02 18 A7               A  1003    			JR		InterruptQuietExit
+                           A  1004    
+                           A  1005    
+C03E04 DDE5                A  1006    SCC0intr:		PUSH		IX
+C03E06 DD2A 49 1D C0       A  1007    			LD		IX,(ReadyListRoot.24)
+                           A  1008    
+C03E0B DD3E2D              A  1009    			LD		(IX+ PD_IY_save),IY		;save IY
+C03E0E FD21 F2 3A C0       A  1010    			LD		IY,SCC0_B_FIFO_variables
+C03E13 18 0F               A  1011    			JR		VectorToSCCisr
+                           A  1012    
+                           A  1013    
+C03E15 DDE5                A  1014    SCC1intr:		PUSH		IX
+C03E17 DD2A 49 1D C0       A  1015    			LD		IX,(ReadyListRoot.24)
+                           A  1016    
+C03E1C DD3E2D              A  1017    			LD		(IX+ PD_IY_save),IY
+C03E1F FD21 60 3B C0       A  1018    			LD		IY,SCC1_B_FIFO_variables
+                           A  1019    
+                           A  1020    
+                           A  1021    ;	at this point, AF and IX are saved on SPL, IY is saved in the PD. IX -> PD and IY -> fifo varia
+                           A  1022    ;	both CPU interrupt routines execute from here
+                           A  1023    
+C03E24 DD2F27              A  1024    VectorToSCCisr:		LD		(IX +PD_HL_save),HL		;save HL
+C03E27 E1                  A  1025    			POP		HL				;pull IX off the stack
+C03E28 DD2F2A              A  1026    			LD		(IX +PD_IX_save),HL		;save IX
+                           A  1027    
+C03E2B F5                  A  1028    			PUSH		AF
+C03E2C E1                  A  1029    			POP		HL
+C03E2D DD2F1E              A  1030    			LD		(IX +PD_AF_save),HL		;save AF
+C03E30 DD1F24              A  1031    			LD		(IX +PD_DE_save),DE		;stash DE
+C03E33 DD0F21              A  1032    			LD		(IX +PD_BC_save),BC		;stash BC	alternate registers will be saved later in 
+                           A  1033    
+C03E36 FD0711              A  1034    			LD		BC,(IY +SCC_Command_Register)	;at this point,  PD. IX -> PD and IY -> fifo va
+C03E39 3E02                A  1035    			LD		A,WR2				;setup for a read from RR2 -only channel B has the interrup
+C03E3B ED79                A  1036    			OUT		(BC),A
+                           A  1037    
+C03E3D DD64                A  1038    			LD		IXH,IXH				;this delay is required between two sequential read or writ
+C03E3F ED78                A  1039    			IN		A,(BC)				;reading RR2 does a s/w internal interrupt acknowledge cycl
+C03E41 FE08                A  1040    			CP		A,08				;a value here of 08 or higher means it is SCC Channel A
+C03E43 38 05               A  1041    			JR		C,VectorIsForSCC_B		;branch if already pointing to the correct FIFO variabl
+                           A  1042    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  21
+
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\xcio.asm
+C03E45 ED33C9              A  1043    			LEA		IY,IY -FIFO_variables_size	;adjust IY to back up to point to this SCC's Channe
+                           A  1044    
+C03E48 D608                A  1045    			SUB		A,08				;this trick allows one vector table to be used
+                           A  1046    
+C03E4A 87                  A  1047    VectorIsForSCC_B:	ADD		A,A				;double the byte entries in table from 2 to 4, bit 7 cl
+C03E4B ED62                A  1048    			SBC		HL,HL				;zero out HL
+C03E4D 6F                  A  1049    			LD		L,A
+                           A  1050    
+C03E4E 11 56 3E C0         A  1051    			LD		DE,SCC_vectors
+C03E52 19                  A  1052    			ADD		HL,DE
+C03E53 ED27                A  1053    			LD		HL,(HL)
+C03E55 E9                  A  1054    			JP		(HL)
+                           A  1055    
+                           A  1056    
+                           A  1057    ;	each entry for the SCC vector table is 4 bytes. This one vector table is used by all 4 of the o
+                           A  1058    
+C03E56 4D3DC000            A  1059    SCC_vectors:		dl		TxBufferEmpty			;00 or 08
+C03E5A E63DC000            A  1060    			dl		ExternalStatusChange		;02 or 0A
+C03E5E F23BC000            A  1061    			dl		RxDataReady			;04 or 0C
+C03E62 FB3DC000            A  1062    			dl		SCC_Reset_SRC			;06 or 0E
+
+
+Errors: 0
+Warnings: 0
+Lines Assembled: 1618

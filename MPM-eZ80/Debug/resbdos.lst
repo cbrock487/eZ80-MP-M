@@ -1,0 +1,2672 @@
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   1
+
+
+PC     Object              I  Line    Source 
+                           A     1    		title	MP/M II	Resident Portion of Banked Bdos
+                           A     4    	list
+                           A     5    
+                           A     6    	external	Xdos.ADL, XdosIX.ADL,ReadyListRoot, ConsoleStatusADL, ConsoleInputADL, ConsoleOutpu
+                           A     7    
+                           A     8    	section		System_Bank
+                           A     9    
+                           A    10    
+                           A    11    ;	create MXDisk mutual exclusion queue	this section must reside in System Bank
+                           A    12    
+                           A    13    	public		ResBdosInit.ADL
+                           A    14    	.assume		ADL = ADL_mode
+                           A    15    
+C03E66 0E86                A    16    ResBdosInit.ADL:	LD		C,134				;Make Queue
+C03E68 11 0E EF C0         A    17    			LD		DE,DiskCqcb
+C03E6C 5BCD 43 10 C0       A    18    			CALL.IL		Xdos.ADL
+                           A    19    
+C03E71 0E8B                A    20    			LD		C,139				;Write Queue
+C03E73 11 28 EF C0         A    21    			LD		DE,MXDisk
+C03E77 5BCD 43 10 C0       A    22    			CALL.IL		Xdos.ADL
+                           A    23    
+                           A    24    
+                           A    25    ;	create MXList mutual exclusion printer queue
+                           A    26    
+C03E7C 0E86                A    27    			LD		C,134				;Make Queue
+C03E7E 11 2A EF C0         A    28    			LD		DE,ListCqcb
+C03E82 C3 43 10 C0         A    29    			JP		Xdos.ADL
+                           A    30    
+                           A    31    
+                           A    32    ;	Main Entry Points for Operating System Services
+                           A    33    
+                           A    34    
+                           A    35    ;	Arrive here by using an unsufficed CALL instruction from 16-bit Z80-mode code from applications
+                           A    36    
+                           A    37    ;	Enter:		C = BDOS/XDOS Function #	DE = any passed paramters
+                           A    38    
+                           A    39    	section		Common_Bank					;this Z80 code goes in Common Bank
+                           A    40    	public		Xbdos
+                           A    41    
+                           A    42    	.assume		ADL = Z80_mode
+                           A    43    
+                           A    44    ;Xbdos_breakpoint:
+                           A    45    
+                           A    46    
+C0E66D 5BDD2A 49 1D C0     A    47    Xbdos:			LD.LIL		IX,(ReadyListRoot.24)
+                           A    48    
+C0E673 79                  A    49    			LD		A,C
+C0E674 FE0C                A    50    			CP		A,12				;test for <12
+C0E676 DA 26 EA            A    51    			JP		C,CnsFunc & %FFFF		;jump if console I/O
+                           A    52    
+C0E679 FE68                A    53    			CP		A,104
+C0E67B 30 15               A    54    			JR		NC,CALL_Xdos			;Functions 104 and higher go to XDOS
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   2
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A    55    
+C0E67D FE1A                A    56    			CP		A,26				;setDMA ?
+C0E67F 20 1C               A    57    			JR		NZ,Bdos2			;Function >26
+                           A    58    
+C0E681 13                  A    59    			INC		DE				;incr DMA address
+C0E682 7B                  A    60    			LD		A,E
+C0E683 B2                  A    61    			OR		A,D
+C0E684 28 01               A    62    			JR		Z,Bdos1				;if 0, it is Flush
+                           A    63    
+C0E686 1B                  A    64    			DEC		DE				;reset to original DMA value
+                           A    65    
+C0E687 DD1F14              A    66    Bdos1:			LD		(IX +PD_DMA),DE
+C0E68A C9                  A    67    			RET
+                           A    68    
+                           A    69    
+                           A    70    ;	Arrive here by using a CALL.IS instruction from 24-bit ADL-mode code from applications, interru
+                           A    71    
+                           A    72    ;	Enter:		C = BDOS/XDOS Function #	DE = any passed paramters
+                           A    73    
+                           A    74    	public		RESBDOSbase, Xbdos,Xbdos.Z80
+                           A    75    
+C0E68B                     A    76    RESBDOSbase:
+C0E68B CD 6D E6            A    77    Xbdos.Z80:		CALL		Xbdos & %FFFF
+                           A    78    
+                           A    79    
+                           A    80    	;		CP		A,L
+                           A    81    	;		JR		NZ,$
+                           A    82    
+C0E68E 6F                  A    83    			LD		L,A
+                           A    84    
+                           A    85    	;		LD		C,A
+                           A    86    	;		LD		A,B
+                           A    87    	;		CP		A,H
+                           A    88    	;		LD		A,C
+                           A    89    	;		JR		NZ,$
+                           A    90    
+C0E68F 44                  A    91    			LD		B,H
+                           A    92    
+C0E690 49C9                A    93    			RET.L
+                           A    94    
+C0E692                     A    95    CALL_Xdos:
+C0E692 52CD 43 10 C0       A    96    			CALL.IL		Xdos.ADL			;externally referencable so that XDOS can use this
+C0E697 C9                  A    97    			RET
+                           A    98    
+                           A    99    
+C0E698 21FFFF              A   100    InvalidFuncReq:		LD		HL,%FFFF
+C0E69B 7D                  A   101    			LD		A,L
+C0E69C C9                  A   102    			RET
+                           A   103    
+                           A   104    
+                           A   105    ;	disk system calls 
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   3
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A   106    
+C0E69D FE 34               A   107    Bdos2:			CP		NdF +1				;see if standard disk stuff
+C0E69F 38 08               A   108    			JR		C,OKdF				;function <= NdF
+                           A   109    
+C0E6A1 FE64                A   110    			CP		A,100
+C0E6A3 38 F3               A   111    			JR		C,InvalidFuncReq		;Ndf < function < 100 
+                           A   112    
+C0E6A5 FE 6D               A   113    			CP		NxDf +1
+C0E6A7 30 EF               A   114    			JR		NC,InvalidFuncReq		;function > NxDf
+                           A   115    
+                           A   116    
+                           A   117    ;                standard DISK I/O
+                           A   118    
+C0E6A9 FE2F                A   119    OKdF:			CP		A,47				;see if Chain To Program
+C0E6AB CA 8E E9            A   120    			JP		Z,Chain & %FFFF
+                           A   121    
+C0E6AE D5                  A   122    			PUSH		DE				;save FCB
+C0E6AF C5                  A   123    			PUSH		BC				;save function
+C0E6B0 DDCB097E            A   124    			BIT		7,(IX +PD_name_3)		;test for name(3) off (test live keyboard)
+C0E6B4 CC C0 EA            A   125    			CALL		Z,Func11 & %FFFF		;do a dispatch or constat/ simu live console with c
+                           A   126    
+                           A   127    
+                           A   128    ;	if not supressing abort, then reset ^C flag in Bdos
+                           A   129    
+C0E6B7 5BDD2A 49 1D C0     A   130    			LD.LIL		IX,(ReadyListRoot.24)		;this needs to be loaded again in case the call
+C0E6BD DDCB0D7E            A   131    			BIT		7,(IX +PD_name_7)		;test no abort bit
+C0E6C1 20 08               A   132    			JR		NZ,GetDiskControl		;not in BDOS
+                           A   133    
+C0E6C3 DDCB0CBE            A   134    			RES		7,(IX +PD_name_6)		;unset abort attempt bit
+C0E6C7 DDCB07FE            A   135    			SET		7,(IX +PD_name_1)		;do not allow abort when in Bdos
+                           A   136    
+                           A   137    
+                           A   138    ;	test search for first / obtain entry by reading MXDisk
+                           A   139    
+C0E6CB 0E89                A   140    GetDiskControl:		LD		C,137				;Read Queue
+C0E6CD 11 28 EF            A   141    			LD		DE,MXDisk & %FFFF
+C0E6D0 52CD 43 10 C0       A   142    			CALL.IL		Xdos.ADL
+                           A   143    
+C0E6D5 B7                  A   144    			OR		A,A
+C0E6D6 20 FE               A   145    			JR		NZ,$				;freeze in plae here if ever we get a failed response
+                           A   146    
+                           A   147    
+                           A   148    ;	from here on re-entrancy not required
+                           A   149    ;	setup and jump to banked Bdos
+                           A   150    
+C0E6D8 C1                  A   151    			POP		BC				;recover system function call number
+C0E6D9 D1                  A   152    			POP		DE				;recover function call passed paramter, commonly an FCB
+                           A   153    
+C0E6DA ED73 C1 EF          A   154    			LD		(EntSP & %FFFF),SP		;save user SPS
+C0E6DE 31 7B F0            A   155    			LD		SP,BnkBdosStack & %FFFF		;stack protected by MXDisk
+C0E6E1 5BDD2A 49 1D C0     A   156    			LD.LIL		IX,(ReadyListRoot.24)		;this needs to be loaded again
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   4
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A   157    
+                           A   158    
+                           A   159    ;	perform the required buffers from the user in common memory
+                           A   160    
+C0E6E7 79                  A   161    			LD		A,C
+C0E6E8 FE11                A   162    			CP		A,17				;test if search for first
+C0E6EA 20 05               A   163    			JR		NZ,SkipSrch
+                           A   164    
+C0E6EC DD1F1A              A   165    			LD		(IX +PD_SearchA),DE		;goes in process descriptor
+C0E6EF 18 07               A   166    			JR		SkipSrchNxt
+                           A   167    
+                           A   168    
+                           A   169    ;                test search for next
+                           A   170    
+C0E6F1 FE12                A   171    SkipSrch:		CP		A,18				;see if search next
+C0E6F3 20 03               A   172    			JR		NZ,SkipSrchNxt
+                           A   173    
+C0E6F5 DD171A              A   174    			LD		DE,(IX +PD_SearchA)		;get FCB pointer
+                           A   175    
+                           A   176    
+                           A   177    ;       test for standard disk I/O functions
+                           A   178    ;	read in bits from a table that manages copying data between Common and BNKBDOS
+                           A   179    
+C0E6F8 21 5E E8            A   180    SkipSrchNxt:		LD		HL,DfcTbl -12 & %FFFF		;initial vector table
+C0E6FB FE64                A   181    			CP		A,100				;compare with 64h
+C0E6FD 38 03               A   182    			JR		C,NormalCPM
+                           A   183    
+C0E6FF 21 2D E8            A   184    			LD		HL,XdFcTbl -100 & %FFFF		;point to functions 100 and above
+                           A   185    
+                           A   186    
+                           A   187    ;             do disk I/O from vectors here
+                           A   188    
+C0E702 0600                A   189    NormalCPM:		LD		B,00				;System Function call # is in C
+C0E704 09                  A   190    			ADD		HL,BC				;point HL to disk I/O table
+C0E705 46                  A   191    			LD		B,(HL)				;read byte from table into B
+C0E706 79                  A   192    			LD		A,C				;copy of function in C
+                           A   193    
+                           A   194    
+                           A   195    ;	save DfTbl item, info and funtion
+                           A   196    
+C0E707 C5                  A   197    			PUSH		BC				;save disk function byte in B
+C0E708 D5                  A   198    			PUSH		DE				;save passed paramter, probably an FCB
+                           A   199    
+C0E709 CB40                A   200    			BIT		0,B
+C0E70B 20 17               A   201    			JR		NZ,CpyDmain
+                           A   202    
+C0E70D CB48                A   203    			BIT		1,B
+C0E70F 20 06               A   204    			JR		NZ,CpyCdMain
+                           A   205    
+C0E711 CB50                A   206    			BIT		2,B
+C0E713 20 1A               A   207    			JR		NZ,CpyFcbIn0
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   5
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0E715 18 26               A   208    			JR		NoCpyIn
+                           A   209    
+                           A   210    
+                           A   211    ;	move 16 bytes to local buffer
+                           A   212    
+C0E717 CD 99 E8            A   213    CpyCdMain:		CALL		SetDmaBufAix & %FFFF
+                           A   214    
+C0E71A 11 C3 EF            A   215    			LD		DE,CommonDma & %FFFF
+C0E71D 011000              A   216    			LD		BC,16
+C0E720 EDB0                A   217    			LDIR
+                           A   218    
+C0E722 18 0B               A   219    			JR		CpyFcbIn0
+                           A   220    
+                           A   221    
+                           A   222    ;	move record into directory buffer
+                           A   223    
+                           A   224    	external	DirBuf
+                           A   225    
+C0E724 CD 99 E8            A   226    CpyDmain:		CALL		SetDmaBufAix & %FFFF
+                           A   227    
+C0E727 11 1D F3            A   228    			LD		DE,DirBuf & %FFFF
+C0E72A 018000              A   229    			LD		BC,128
+C0E72D EDB0                A   230    			LDIR
+                           A   231    
+                           A   232    
+                           A   233    ;	move block from DMA
+                           A   234    
+C0E72F E1                  A   235    CpyFcbIn0:		POP		HL
+C0E730 E5                  A   236    			PUSH		HL				;re-get the FCB or DMA
+                           A   237    
+                           A   238    
+                           A   239    ;	get user FCB to master FCB
+                           A   240    
+C0E731 11 D7 EF            A   241    CpyFcbIn:		LD		DE,CommonFcb & %FFFF
+C0E734 012400              A   242    			LD		BC,36
+C0E737 EDB0                A   243    			LDIR
+                           A   244    
+C0E739 11 D7 EF            A   245    			LD		DE,CommonFcb & %FFFF
+C0E73C 4F                  A   246    			LD		C,A
+                           A   247    
+                           A   248    
+                           A   249    ;	test for next file operation
+                           A   250    
+C0E73D 0600                A   251    NoCpyIn:		LD		B,00
+C0E73F FE29                A   252    			CP		A,41				;see if test & write record
+C0E741 CA A0 E8            A   253    			JP		Z,Shell & %FFFF			;note function is still in A
+                           A   254    
+C0E744 DD7E32              A   255    			LD		A,(IX +PD_MultiSec_Count)
+C0E747 3D                  A   256    			DEC		A
+C0E748 28 0F               A   257    			JR		Z,BdosE2			;only one file sector
+                           A   258    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   6
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0E74A 21 44 EF            A   259    			LD		HL,MultFxs & %FFFF
+C0E74D 79                  A   260    			LD		A,C
+C0E74E 010500              A   261    			LD		BC,5
+C0E751 EDB1                A   262    			CPIR
+                           A   263    
+C0E753 4F                  A   264    			LD		C,A
+C0E754 0601                A   265    			LD		B,1
+C0E756 CA A0 E8            A   266    			JP		Z,Shell & %FFFF
+                           A   267    
+                           A   268    
+                           A   269    ;	pass function to BNKBDOS
+                           A   270    
+C0E759 CD E7 E7            A   271    BdosE2:			CALL		BankBdos & %FFFF			;local routine does details
+                           A   272    
+                           A   273    
+                           A   274    ;	check to see what post-BNKBDOS function call copying needs to be performed		do block move o
+                           A   275    
+C0E75C D1                  A   276    BdosE3:			POP		DE				;restore Fcb address
+C0E75D C1                  A   277    			POP		BC				;restore DfcTbl byte & function #
+                           A   278    	;	LD	A,B
+                           A   279    	;	RLA				;test bit 7
+                           A   280    	;	JR	C,DmaCpyOut
+                           A   281    
+C0E75E CB78                A   282    			BIT		7,B
+C0E760 20 47               A   283    			JR		NZ,DmaCpyOut
+                           A   284    
+                           A   285    	;	RLA				;test bit 6
+                           A   286    	;	JR	C,CdmaCpyOut
+                           A   287    
+C0E762 CB70                A   288    			BIT		6,B
+C0E764 20 34               A   289    			JR		NZ,CdmaCpyOut
+                           A   290    
+C0E766 21 D7 EF            A   291    			LD		HL,CommonFcb & %FFFF
+                           A   292    	;	RLA				;test bit 5
+                           A   293    
+C0E769 CB68                A   294    			BIT		5,B
+                           A   295    
+C0E76B C5                  A   296    			PUSH		BC				;save a copy on the stack
+C0E76C 012100              A   297    			LD		BC,33
+                           A   298    	;	JR	C,CpyOutCmn
+                           A   299    
+C0E76F 20 42               A   300    			JR		NZ,CpyOutCmn			;return to user stack after LDIR prevents extra stack P
+C0E771 C1                  A   301    			POP		BC
+                           A   302    
+                           A   303    	;	RLA				;test bit 4
+                           A   304    	;	JR	NC,NoCpyOut
+                           A   305    
+C0E772 CB60                A   306    			BIT		4,B
+C0E774 28 3F               A   307    			JR		Z,NoCpyOut
+                           A   308    
+C0E776 79                  A   309    			LD		A,C
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   7
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0E777 FE69                A   310    			CP		A,105				;Get Time system call
+C0E779 010400              A   311    			LD		BC,4
+C0E77C 28 35               A   312    			JR		Z,CpyOutCmn
+                           A   313    
+C0E77E FE6B                A   314    			CP		A,107				;Return Serial Number system call
+C0E780 0E06                A   315    			LD		C,6
+C0E782 28 2F               A   316    			JR		Z,CpyOutCmn
+                           A   317    
+C0E784 0E24                A   318    			LD		C,36				;Set Random Record system call
+C0E786 FE0F                A   319    			CP		A,15
+C0E788 28 04               A   320    			JR		Z,CpyOut1
+                           A   321    
+C0E78A FE16                A   322    			CP		A,22				;Make File system call
+C0E78C 20 25               A   323    			JR		NZ,CpyOutCmn
+                           A   324    
+                           A   325    
+                           A   326    ;	test extent
+                           A   327    
+C0E78E 0D                  A   328    CpyOut1:		DEC		C				;C = 35
+C0E78F 3A E3 EF            A   329    			LD		A,(CommonFcb +12 & %FFFF)
+C0E792 CB7F                A   330    			BIT		7,A				;test extent number
+C0E794 20 1D               A   331    			JR		NZ,CpyOutCmn
+                           A   332    
+C0E796 0E21                A   333    			LD		C,33
+C0E798 18 19               A   334    			JR		CpyOutCmn
+                           A   335    
+                           A   336    
+                           A   337    ;	Common Dma Copy Out
+                           A   338    
+C0E79A CD 99 E8            A   339    CdmaCpyOut:		CALL		SetDmaBufA & %FFFF
+C0E79D 21 C3 EF            A   340    			LD		HL,CommonDma & %FFFF
+C0E7A0 ED5B 9E EF          A   341    			LD		DE,(DmaBufA & %FFFF)
+C0E7A4 010300              A   342    			LD		BC,3
+C0E7A7 18 0A               A   343    			JR		CpyOutCmn
+                           A   344    
+                           A   345    
+                           A   346    ;	move directory buffer to active DMA
+                           A   347    
+C0E7A9 21 1D F3            A   348    DmaCpyOut:		LD		HL,DirBuf & %FFFF
+C0E7AC ED5B 9E EF          A   349    			LD		DE,(DmaBufA & %FFFF)
+C0E7B0 018000              A   350    			LD		BC,128
+                           A   351    
+C0E7B3 EDB0                A   352    CpyOutCmn:		LDIR
+                           A   353    
+                           A   354    
+                           A   355    ;	queue and end
+                           A   356    
+C0E7B5 ED7B C1 EF          A   357    NoCpyOut:		LD		SP,(EntSP & %FFFF)		;user stack restored
+C0E7B9 2A A1 EF            A   358    			LD		HL,(Aret & %FFFF)
+                           A   359    
+C0E7BC E5                  A   360    Release1:		PUSH		HL
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   8
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0E7BD 0E8B                A   361    			LD		C,139				;Write Queue
+C0E7BF 11 28 EF            A   362    			LD		DE,MXDisk & %FFFF
+C0E7C2 52CD 43 10 C0       A   363    			CALL.IL		Xdos.ADL			;release MXDisk
+                           A   364    
+C0E7C7 B7                  A   365    			OR		A,A
+C0E7C8 20 FE               A   366    			JR		NZ,$				;freeze here if ever we get a fault return
+                           A   367    
+                           A   368    
+                           A   369    ;	if in Bdos, (flag on), check for abort spc process flag
+                           A   370    
+C0E7CA DD2A DB E3          A   371    			LD		IX,(ReadyListRoot & %FFFF)
+C0E7CE DDCB077E            A   372    			BIT		7,(IX +PD_name_1)
+C0E7D2 28 0F               A   373    			JR		Z,FuncDone			;if not in BDOS
+                           A   374    
+C0E7D4 DDCB07BE            A   375    			RES		7,(IX +PD_name_1)
+                           A   376    
+C0E7D8 DDCB0C7E            A   377    			BIT		7,(IX +PD_name_6)
+C0E7DC DDCB0CBE            A   378    			RES		7,(IX +PD_name_6)
+C0E7E0 C4 54 E8            A   379    			CALL		NZ,Reboot & %FFFF		;if abort attempted
+                           A   380    
+                           A   381    
+                           A   382    ;			LD		(IX +PD_Status),Dispatch
+                           A   383    ;			CALL.IL		Dispatcher.ADL
+                           A   384    
+                           A   385    
+                           A   386    ;	end current operation
+                           A   387    
+C0E7E3 E1                  A   388    FuncDone:		POP		HL
+C0E7E4 7D                  A   389    			LD		A,L
+C0E7E5 44                  A   390    			LD		B,H				;BA = HL = Aret
+C0E7E6 C9                  A   391    			RET
+                           A   392    
+                           A   393    
+                           A   394    ;	got to get to BNKBDOS to do file operations
+                           A   395    
+                           A   396    	external	BNKBDOSentry,SelectMemoryAlt
+                           A   397    
+C0E7E7 D5                  A   398    BankBdos:		PUSH		DE
+C0E7E8 C5                  A   399    			PUSH		BC				;save info and function
+C0E7E9 DD7E0F              A   400    			LD		A,(IX +PD_MemSeg)
+C0E7EC 32 A0 EF            A   401    			LD		(UserMemSeg & %FFFF),A
+C0E7EF AF                  A   402    			XOR		A,A				;set MemSeg to 0 (MemSeg # 00 must be bank 0 because that's whe
+C0E7F0 CD 02 E8            A   403    			CALL		ExtBnkSwt & %FFFF
+                           A   404    
+C0E7F3 C1                  A   405    			POP		BC
+C0E7F4 D1                  A   406    			POP		DE
+                           A   407    
+                           A   408    
+                           A   409    ;	LD	A,(IX +PD_Priority)
+                           A   410    ;	CP	A,255
+                           A   411    ;	JR	Z,$F			;skip if Idle process
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:   9
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A   412    
+                           A   413    
+                           A   414    ;	LD	(PrioritySave & %FFFF),A
+                           A   415    
+                           A   416    ;	LD		(IX +PD_Priority),254
+                           A   417    		
+C0E7F5 DDE5                A   418    $$:			PUSH		IX
+C0E7F7 CD AC 3E            A   419    			CALL		BNKBDOSentry & %FFFF		;go to BNKBDOS.ASM
+                           A   420    
+C0E7FA DDE1                A   421    			POP		IX				;recover Recover pointer to active Process Descriptor
+                           A   422    
+                           A   423    ;	LD	A,254
+                           A   424    ;	CP	A,(IX +PD_Priority)
+                           A   425    ;	JR	NZ,$F
+                           A   426    
+                           A   427    ;	LD	A,(PrioritySave & %FFFF)
+                           A   428    ;	LD		(IX +PD_Priority),A
+                           A   429    
+C0E7FC 22 A1 EF            A   430    $$:			LD		(Aret & %FFFF),HL
+C0E7FF 3A A0 EF            A   431    			LD		A,(UserMemSeg & %FFFF)		;switch bank back
+                           A   432    
+                           A   433    	external	ExitRegion
+                           A   434    
+                           A   435    ;	select memory Bank
+                           A   436    
+C0E802 F3                  A   437    ExtBnkSwt:		DI						;interrupts can't be enabled during this transition
+C0E803 DD770F              A   438    			LD		(IX +PD_MemSeg),A		;each CALLer CALLed GetMemSeg first which set up IX
+                           A   439    
+C0E806 FEFF                A   440    			CP		A,%FF
+C0E808 52C4 00 01 C0       A   441    			CALL.IL		NZ,SelectMemoryAlt		;change bank unless Resident process
+                           A   442    
+C0E80D 52CD D4 18 C0       A   443    			CALL.IL		ExitRegion			;this insures interrupts won't be re-enabled if in Disp
+                           A   444    
+C0E812 C9                  A   445    			RET
+                           A   446    
+                           A   447    
+                           A   448    
+                           A   449    ;	get current memory segment index
+                           A   450    
+                           A   451    ;	public		XgetMemSeg					;CALLed from BNKBDOS. it uses this to interrogate the U
+                           A   452    
+                           A   453    ;XgetMemSeg:		LD		A,(UserMemSeg & %FFFF)
+                           A   454    ;			RET
+                           A   455    
+                           A   456    
+                           A   457    
+                           A   458    	external	XremoveFiles					;in BNKBDOS
+                           A   459    	public		RemoveFiles.Z80					;CALLed by XDOS
+                           A   460    
+C0E813 CD 18 E8            A   461    RemoveFiles.Z80:	CALL		RemoveFiles & %FFFF		;use this when CALLing from System Bank
+C0E816 49C9                A   462    			RET.L
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  10
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A   463    
+                           A   464    
+C0E818 DD69                A   465    RemoveFiles:		LD		IXL,C
+C0E81A DD60                A   466    			LD		IXH,B				;IX = DispPDadr
+C0E81C DD7E0F              A   467    			LD		A,(IX +PD_MemSeg)		;get this current process' memory bank #
+                           A   468    
+C0E81F F5                  A   469    			PUSH		AF				;save MemSeg value
+C0E820 AF                  A   470    			XOR		A,A
+C0E821 CD 02 E8            A   471    			CALL		ExtBnkSwt & %FFFF		;doesn't modify BC
+                           A   472    
+C0E824 49DDE5              A   473    			PUSH.L		IX
+C0E827 49FDE5              A   474    			PUSH.L		IY
+C0E82A CD 38 53            A   475    			CALL		XremoveFiles & %FFFF		;get BNKBDOS to release any files on the lock l
+                           A   476    
+C0E82D 49FDE1              A   477    			POP.L		IY
+C0E830 49DDE1              A   478    			POP.L		IX
+C0E833 F1                  A   479    			POP		AF				;recover MemSeg value
+C0E834 18 CC               A   480    			JR		ExtBnkSwt			;IX
+                           A   481    
+                           A   482    
+                           A   483    ;	check for process termination / intercept XIOS boot to switch banks
+                           A   484    
+                           A   485    	public		ExtReboot					;used only by BNKBDOS in aborting a process
+                           A   486    
+C0E836 DD2A DB E3          A   487    ExtReboot:		LD		IX,(ReadyListRoot & %FFFF)
+                           A   488    
+C0E83A 3A A0 EF            A   489    			LD		A,(UserMemSeg & %FFFF)
+C0E83D CD 02 E8            A   490    			CALL		ExtBnkSwt & %FFFF		;was ExtBnkSwtIX
+                           A   491    
+C0E840 21FFFF              A   492    			LD		HL,%FFFF
+C0E843 22 A1 EF            A   493    			LD		(Aret & %FFFF),HL
+C0E846 ED7B C1 EF          A   494    			LD		SP,(EntSP & %FFFF)		;restore user's stack  SP here is *SUSPECT*
+                           A   495    
+C0E84A CD BC E7            A   496    			CALL		Release1 & %FFFF		;release MXDisk
+                           A   497    
+C0E84D 3A A0 EF            A   498    			LD		A,(UserMemSeg & %FFFF)
+C0E850 B7                  A   499    			OR		A,A
+C0E851 C8                  A   500    			RET		Z
+                           A   501    
+C0E852 3C                  A   502    			INC		A
+C0E853 C8                  A   503    			RET		Z				;don't terminate if a sys process
+                           A   504    
+                           A   505    
+                           A   506    ;	system reset
+                           A   507    
+C0E854 DD7E0F              A   508    Reboot:			LD		A,(IX +PD_MemSeg)
+C0E857 B7                  A   509    			OR		A,A
+C0E858 C8                  A   510    			RET		Z				;we don't allow aborts of system processes
+                           A   511    
+C0E859 3C                  A   512    			INC		A
+C0E85A C8                  A   513    			RET		Z				;we don't allow aborts if resident
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  11
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A   514    
+C0E85B DDCB0D7E            A   515    			BIT		7,(IX +PD_name_7)		;look at name(7) to see if the user process is unaborta
+C0E85F C0                  A   516    			RET		NZ
+                           A   517    
+                           A   518    
+C0E860 0E8F                A   519    			LD		C,143				;terminate process
+C0E862 110000              A   520    			LD		DE,0000
+C0E865 5BC3 48 10 C0       A   521    			JP.LIL		XdosIX.ADL
+                           A   522    
+                           A   523    
+                           A   524    ;	BDOS disk function service call preperatory and ending operation table
+                           A   525    
+       00000001            A   526    DmaIn			equ		00000001b			;DMA copy on entry
+       00000002            A   527    CDmaIn			equ		00000010b			;copy 1st 16 bytes of DMA to
+       00000004            A   528    FcbIn			equ		00000100b			;FCB copy on entry, common DMA on entry
+       00000080            A   529    DmaOut			equ		10000000b			;DMA copy on exit
+       00000040            A   530    CdmaOut			equ		01000000b			;copy 1st 2 | 3 bytes of CommonDma to DMA on exit
+                           A   531    									;2 if unlocked open; 3 if Get Disk Free Space
+       00000020            A   532    FcbOut			equ		00100000b			;FCB copy on exit
+       00000010            A   533    PfcbOut			equ		00010000b			;random FCB copy on exit
+                           A   534    
+                           A   535    
+C0E86A 00                  A   536    DfcTbl:			db		00				;12  Return Version Number
+C0E86B 00                  A   537    			db		00				;13  Reset Disk System
+C0E86C 00                  A   538    			db		00				;14  Select Disk
+C0E86D 16                  A   539    			db		FcbIn | PfcbOut | CDmaIn	;15  Open File
+C0E86E 24                  A   540    			db		FcbIn | FcbOut			;16  Close File
+C0E86F 85                  A   541    			db		FcbIn | DmaIn | DmaOut		;17  Search First
+C0E870 85                  A   542    			db		FcbIn | DmaIn | DmaOut		;18  Search Next
+C0E871 26                  A   543    			db		FcbIn | FcbOut | CDmaIn		;19  Delete File (FcbOut added since V2.0 source by
+C0E872 24                  A   544    			db		FcbIn | FcbOut			;20  Read Sequential
+C0E873 24                  A   545    			db		FcbIn | FcbOut			;21  Write Sequential
+C0E874 16                  A   546    			db		FcbIn | PfcbOut | CDmaIn	;22  Make File
+C0E875 26                  A   547    			db		FcbIn | FcbOut | CDmaIn		;23  Rename File (FcbOut added since V2.0 source by
+C0E876 00                  A   548    			db		00				;24  Return Login Vector
+C0E877 00                  A   549    			db		00				;25  Return Current Disk
+C0E878 00                  A   550    			db		00				;26  Set Dma Address
+C0E879 00                  A   551    			db		00				;27  Get ALLO address
+C0E87A 00                  A   552    			db		00				;28  Write Protect Disk
+C0E87B 00                  A   553    			db		00				;29  Get R/O vector
+C0E87C 26                  A   554    			db		FcbIn | FcbOut | CDmaIn		;30  Set File Attributes (FcbOut added since V2.0 b
+C0E87D 00                  A   555    			db		00				;31  Get Disk Param Address
+C0E87E 00                  A   556    			db		00				;32  Get/Set User
+C0E87F 24                  A   557    			db		FcbIn | FcbOut			;33  Read Random
+C0E880 24                  A   558    			db		FcbIn | FcbOut			;34  Write Random
+C0E881 14                  A   559    			db		FcbIn | PfcbOut			;35  Compute File Size
+C0E882 14                  A   560    			db		FcbIn | PfcbOut			;36  Set Random Record
+C0E883 00                  A   561    			db		00				;37  Drive Reset
+C0E884 00                  A   562    			db		00				;38  Access Drive
+C0E885 00                  A   563    			db		00				;39  Free Drive
+C0E886 24                  A   564    			db		FcbIn | FcbOut			;40  Write Random With 00 Fill
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  12
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0E887 24                  A   565    			db		FcbIn | FcbOut			;41  Test and Write Record
+C0E888 26                  A   566    			db		FcbIn | FcbOut | CDmaIn		;42  Record Lock
+C0E889 26                  A   567    			db		FcbIn | FcbOut | CDmaIn		;43  Record Unlock
+C0E88A 00                  A   568    			db		00				;44  Set Multi-sector Count
+C0E88B 00                  A   569    			db		00				;45  Set Bdos Error Mode
+C0E88C 40                  A   570    			db		CdmaOut				;46  Get Disk Free Space
+C0E88D 04                  A   571    			db		FcbIn				;47  Chain To Program
+C0E88E 00                  A   572    			db		00				;48  Flush Buffers
+C0E88F 00                  A   573    			db		00				;49  CCP Chain Query (CP/M 3)
+C0E890 04                  A   574    			db		FcbIn				;50  Direct XIOS Call (CP/M 3)
+       00000033            A   575    NdF			equ		($ -DfcTbl) +12
+                           A   576    
+C0E891 06                  A   577    XdFcTbl:		db		FcbIn | CDmaIn			;100  Set Directory Label
+C0E892 00                  A   578    			db		00				;101  Return Directory Label Data
+C0E893 26                  A   579    			db		FcbIn | FcbOut | CDmaIn		;102  Read File XFCB
+C0E894 06                  A   580    			db		FcbIn | CDmaIn			;103  Write or Update File XFCB
+C0E895 04                  A   581    			db		FcbIn				;104  Set Current Date and Time
+C0E896 14                  A   582    			db		FcbIn | PfcbOut			;105  Get Current Date and Time
+C0E897 04                  A   583    			db		FcbIn				;106  Set Default Password
+C0E898 14                  A   584    			db		FcbIn | PfcbOut			;107  Return Serial Number
+       0000006C            A   585    NxDf			equ		($ -XdFcTbl) +100
+                           A   586    
+                           A   587    
+                           A   588    ;	get process DMA address from PD
+                           A   589    
+C0E899                     A   590    SetDmaBufA:
+C0E899 DD2714              A   591    SetDmaBufAix:		LD		HL,(IX +PD_DMA)			;Shell wants it in HL
+C0E89C 22 9E EF            A   592    			LD		(DmaBufA & %FFFF),HL
+C0E89F C9                  A   593    			RET
+                           A   594    
+                           A   595    
+                           A   596    ;	test and write entry
+                           A   597    
+C0E8A0 32 4A EF            A   598    Shell:			LD		(FX & %FFFF),A
+C0E8A3 CD 99 E8            A   599    			CALL		SetDmaBufAix & %FFFF
+                           A   600    
+C0E8A6 22 51 EF            A   601    			LD		(ShellDma & %FFFF),HL
+                           A   602    
+C0E8A9 DD7E32              A   603    			LD		A,(IX +PD_MultiSec_Count)
+C0E8AC 32 49 EF            A   604    			LD		(ShellCnt & %FFFF),A
+C0E8AF 21 35 E9            A   605    			LD		HL,ShellRtn & %FFFF
+C0E8B2 E5                  A   606    			PUSH		HL
+C0E8B3 78                  A   607    			LD		A,B
+                           A   608    
+C0E8B4 21 F8 EF            A   609    			LD		HL,CommonFcb +33 & %FFFF	;;random rec#?
+C0E8B7 11 4B EF            A   610    			LD		DE,ShellRR & %FFFF
+C0E8BA 010300              A   611    			LD		BC,3
+C0E8BD EDB0                A   612    			LDIR
+                           A   613    
+C0E8BF 2A 51 EF            A   614    			LD		HL,(ShellDma & %FFFF)
+C0E8C2 22 4E EF            A   615    			LD		(HoldDma & %FFFF),HL
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  13
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A   616    
+C0E8C5 B7                  A   617    			OR		A,A				;HL = .Dma
+C0E8C6 20 33               A   618    			JR		NZ,MultIO
+                           A   619    
+                           A   620    
+                           A   621    ;	finish write operation
+                           A   622    
+C0E8C8 11 1D F3            A   623    			LD		DE,DirBuf & %FFFF
+C0E8CB 0E1A                A   624    			LD		C,26				;SET DMA address function call
+C0E8CD CD E7 E7            A   625    			CALL		BankBdos & %FFFF
+                           A   626    
+C0E8D0 3A 49 EF            A   627    			LD		A,(ShellCnt & %FFFF)		;?
+                           A   628    
+C0E8D3 F5                  A   629    TstWrt1:		PUSH		AF				;save PD extension
+C0E8D4 0E21                A   630    			LD		C,33				;read random rec
+C0E8D6 CD 1C E9            A   631    			CALL		Cbdos1 & %FFFF
+                           A   632    
+C0E8D9 B7                  A   633    			OR		A,A
+C0E8DA 20 4A               A   634    			JR		NZ,ShellErr
+                           A   635    
+C0E8DC CD 49 E9            A   636    			CALL		CompareRecs & %FFFF
+                           A   637    	
+C0E8DF CD 77 E9            A   638    			CALL		IncrRR & %FFFF
+                           A   639    
+C0E8E2 118000              A   640    			LD		DE,0080h
+C0E8E5 2A 51 EF            A   641    			LD		HL,(ShellDma & %FFFF)
+C0E8E8 19                  A   642    			ADD		HL,DE
+C0E8E9 22 51 EF            A   643    			LD		(ShellDma & %FFFF),HL
+C0E8EC F1                  A   644    			POP		AF
+C0E8ED 3D                  A   645    			DEC		A
+C0E8EE 20 E3               A   646    			JR		NZ,TstWrt1
+                           A   647    
+C0E8F0 CD 6F E9            A   648    			CALL		SetProcessDma & %FFFF
+                           A   649    
+C0E8F3 CD 82 E9            A   650    			CALL		ResetRR & %FFFF
+                           A   651    
+C0E8F6 3E22                A   652    			LD		A,34
+C0E8F8 32 4A EF            A   653    			LD		(FX & %FFFF),A
+                           A   654    
+                           A   655    
+                           A   656    ;	do multi sector operation
+                           A   657    
+C0E8FB 3A 49 EF            A   658    MultIO:			LD		A,(ShellCnt & %FFFF)
+                           A   659    
+C0E8FE F5                  A   660    MultIO1:		PUSH		AF
+C0E8FF CD 18 E9            A   661    			CALL		Cbdos & %FFFF
+C0E902 B7                  A   662    			OR		A
+C0E903 20 21               A   663    			JR		NZ,ShellErr
+                           A   664    
+C0E905 3A 4A EF            A   665    			LD		A,(FX & %FFFF)
+C0E908 FE21                A   666    			CP		A,33
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  14
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0E90A D4 77 E9            A   667    			CALL		NC,IncrRR & %FFFF
+                           A   668    
+C0E90D CD 65 E9            A   669    			CALL		AdvDma & %FFFF
+                           A   670    
+C0E910 F1                  A   671    			POP		AF
+C0E911 3D                  A   672    			DEC		A
+C0E912 20 EA               A   673    			JR		NZ,MultIO1
+                           A   674    
+C0E914 210000              A   675    			LD		HL,0000
+C0E917 C9                  A   676    			RET
+                           A   677    
+                           A   678    
+                           A   679    ;	get disk function for FCB operation
+                           A   680    
+C0E918 3A 4A EF            A   681    Cbdos:			LD	A,(FX & %FFFF)				;disk function
+C0E91B 4F                  A   682    			LD	C,A
+                           A   683    
+                           A   684    
+                           A   685    ;	master FCB address to BNKBDOS
+                           A   686    
+C0E91C 11 D7 EF            A   687    Cbdos1:			LD	DE,CommonFcb & %FFFF
+C0E91F CD E7 E7            A   688    			CALL	BankBdos & %FFFF
+                           A   689    
+C0E922 3A A1 EF            A   690    			LD	A,(Aret & %FFFF)
+C0E925 C9                  A   691    			RET
+                           A   692    
+                           A   693    
+                           A   694    ;	load HL and update counter
+                           A   695    
+C0E926 2A A1 EF            A   696    ShellErr:		LD	HL,(Aret & %FFFF)
+C0E929 3A 49 EF            A   697    ShellErr2:		LD	A,(ShellCnt & %FFFF)			;new for V2.1
+C0E92C C1                  A   698    			POP	BC
+C0E92D 90                  A   699    			SUB	A,B
+C0E92E 87                  A   700    			ADD	A,A					;*2
+C0E92F 87                  A   701    			ADD	A,A					;*4
+C0E930 87                  A   702    			ADD	A,A					;*8
+C0E931 87                  A   703    			ADD	A,A					;*16
+C0E932 B4                  A   704    			OR	A,H
+C0E933 67                  A   705    			LD	H,A
+C0E934 C9                  A   706    			RET
+                           A   707    
+                           A   708    
+                           A   709    ;	get DMA or FCB and go finish function
+                           A   710    
+C0E935 22 A1 EF            A   711    ShellRtn:		LD		(Aret & %FFFF),HL
+C0E938 3A 4A EF            A   712    			LD		A,(FX & %FFFF)
+C0E93B FE21                A   713    			CP		A,33
+C0E93D D4 82 E9            A   714    			CALL		NC,ResetRR & %FFFF
+                           A   715    
+C0E940 2A 4E EF            A   716    			LD		HL,(HoldDma & %FFFF)		;get saved DMA address
+C0E943 CD 6F E9            A   717    			CALL		SetProcessDma & %FFFF
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  15
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0E946 C3 5C E7            A   718    			JP		BdosE3 & %FFFF
+                           A   719    
+                           A   720    
+                           A   721    ;	test directory buffer with memory
+                           A   722    
+C0E949 ED5B 51 EF          A   723    CompareRecs:		LD		DE,(ShellDma & %FFFF)
+C0E94D 21 1D F3            A   724    			LD		HL,DirBuf & %FFFF
+C0E950 018000              A   725    			LD		BC,128
+C0E953 CD 5D E9            A   726    			CALL		Compare & %FFFF			;compare buffers
+                           A   727    
+C0E956 C8                  A   728    			RET		Z
+                           A   729    
+C0E957 E1                  A   730    			POP		HL
+C0E958 210700              A   731    			LD		HL,0007
+C0E95B 18 CC               A   732    			JR		ShellErr2			;new for V2.1
+                           A   733    
+                           A   734    
+                           A   735    ;	compare two buffers
+                           A   736    
+C0E95D 1A                  A   737    Compare:		LD		A,(DE)				;HL = 1 buffer, DE = other buffer
+C0E95E EDA1                A   738    			CPI
+                           A   739    
+C0E960 13                  A   740    			INC		DE
+C0E961 E0                  A   741    			RET		PO				;BD counter = 0000
+                           A   742    
+C0E962 28 F9               A   743    			JR		Z,Compare
+                           A   744    
+C0E964 C9                  A   745    			RET
+                           A   746    
+                           A   747    
+                           A   748    ;	advance DMA address
+                           A   749    
+C0E965 2A 51 EF            A   750    AdvDma:			LD		HL,(ShellDma & %FFFF)
+C0E968 118000              A   751    			LD		DE,128
+C0E96B 19                  A   752    			ADD		HL,DE
+C0E96C 22 51 EF            A   753    			LD		(ShellDma & %FFFF),HL
+                           A   754    
+                           A   755    
+                           A   756    ;	update DMA address
+                           A   757    
+C0E96F DD2A DB E3          A   758    SetProcessDma:		LD		IX,(ReadyListRoot & %FFFF)
+C0E973 DD2F14              A   759    			LD		(IX +PD_DMA),HL
+C0E976 C9                  A   760    			RET
+                           A   761    
+                           A   762    
+                           A   763    ;	test random record counters
+                           A   764    
+C0E977 21 F8 EF            A   765    IncrRR:			LD		HL,CommonFcb +33 & %FFFF		;index to random record zero counter
+C0E97A 34                  A   766    			INC		(HL)
+C0E97B C0                  A   767    			RET		NZ
+                           A   768    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  16
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0E97C 23                  A   769    			INC		HL
+C0E97D 34                  A   770    			INC		(HL)
+C0E97E C0                  A   771    			RET		NZ
+                           A   772    
+C0E97F 23                  A   773    			INC		HL
+C0E980 34                  A   774    			INC		(HL)
+C0E981 C9                  A   775    			RET
+                           A   776    
+                           A   777    
+                           A   778    ;	get random counter and do move
+                           A   779    
+C0E982 21 4B EF            A   780    ResetRR:		LD		HL,ShellRR & %FFFF
+C0E985 11 F8 EF            A   781    			LD		DE,CommonFcb +33 & %FFFF
+C0E988 010300              A   782    			LD		BC,3
+C0E98B EDB0                A   783    			LDIR
+C0E98D C9                  A   784    			RET
+                           A   785    
+                           A   786    
+                           A   787    ;	chain to program
+                           A   788    
+                           A   789    	external	MemSegTable
+                           A   790    
+C0E98E 21 6C E4            A   791    Chain:			LD		HL,MemSegTable & %FFFF		;in XDOS System Data Page
+                           A   792    
+C0E991 DD7E0F              A   793    			LD		A,(IX+PD_MemSeg)
+C0E994 87                  A   794    			ADD		A,A
+C0E995 87                  A   795    			ADD		A,A
+C0E996 5F                  A   796    			LD		E,A
+C0E997 1600                A   797    			LD		D,00
+C0E999 19                  A   798    			ADD		HL,DE				;index into memory segment table
+                           A   799    
+C0E99A 56                  A   800    			LD		D,(HL)				;pick up BASE page address of bank
+C0E99B 1E5C                A   801    			LD		E,5Ch				;default file Control Block of base page
+C0E99D D5                  A   802    			PUSH		DE
+C0E99E 13                  A   803    			INC		DE				;bump pointer past user # to first letter of file (xxxxx.COM)
+C0E99F 010800              A   804    			LD		BC,8
+C0E9A2 21 E5 E9            A   805    			LD		HL,CliPDname & %FFFF
+                           A   806    
+C0E9A5 EDB0                A   807    			LDIR						;copy to create file name at base page +5Ch
+C0E9A7 97                  A   808    			SUB		A,A
+C0E9A8 12                  A   809    			LD		(DE),A				;end of string
+                           A   810    
+                           A   811    
+                           A   812    ;	set no user sys stacks
+                           A   813    
+                           A   814    	;		SET		7,(IX +PD_name_2)		;set for no stack swap, IX set from GetMemSeg CALL
+C0E9A9 DD7E0E              A   815    			LD		A,(IX +PD_List_Console)
+                           A   816    
+C0E9AC D1                  A   817    			POP		DE
+C0E9AD D5                  A   818    			PUSH		DE				;recall pointer to base page default FCB 
+C0E9AE 12                  A   819    			LD		(DE),A				;put Con/List there
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  17
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0E9AF 1E7D                A   820    			LD		E,7Dh				;mask off hight bit and bit 1
+C0E9B1 12                  A   821    			LD		(DE),A
+                           A   822    
+C0E9B2 DD7E16              A   823    			LD		A,(IX +PD_Drive_User)
+                           A   824    
+C0E9B5 1B                  A   825    			DEC		DE
+C0E9B6 12                  A   826    			LD		(DE),A				;put drive/user code in place
+C0E9B7 13                  A   827    			INC		DE
+C0E9B8 13                  A   828    			INC		DE
+C0E9B9 AF                  A   829    			XOR		A,A				;zero A
+C0E9BA 12                  A   830    			LD		(DE),A
+C0E9BB 13                  A   831    			INC		DE
+                           A   832    
+C0E9BC DD7E0F              A   833    			LD		A,(IX+PD_MemSeg)
+C0E9BF 12                  A   834    			LD		(DE),A
+                           A   835    
+                           A   836    
+                           A   837    ;	assign the Console to the Cli
+                           A   838    
+C0E9C0 0E95                A   839    			LD		C,149				;Assign Console
+C0E9C2 D1                  A   840    			POP		DE
+C0E9C3 D5                  A   841    			PUSH		DE
+C0E9C4 52CD 48 10 C0       A   842    			CALL.IL		XdosIX.ADL
+                           A   843    
+                           A   844    
+                           A   845    ;	raise process priority to highest
+                           A   846    
+C0E9C9 0E91                A   847    			LD		C,145				;Set Priority
+C0E9CB 1E00                A   848    			LD		E,00
+C0E9CD 52CD 43 10 C0       A   849    			CALL.IL		Xdos.ADL
+                           A   850    
+                           A   851    
+                           A   852    ;	send special form of Cli command
+                           A   853    
+C0E9D2 0E96                A   854    			LD		C,150				;Send Cli string
+C0E9D4 D1                  A   855    			POP		DE
+C0E9D5 1E7C                A   856    			LD		E,7Ch
+C0E9D7 52CD 43 10 C0       A   857    			CALL.IL		Xdos.ADL
+                           A   858    
+C0E9DC 0E8F                A   859    			LD		C,143				;terminate process
+C0E9DE 1EFF                A   860    			LD		E,%FF				;code to terminate unconditionally
+C0E9E0 5BC3 43 10 C0       A   861    			JP.LIL		Xdos.ADL			;process will cease to exist
+                           A   862    
+C0E9E5 636C6920 20202020   A   863    CliPDname:		db	'cli     '
+                           A   864    
+                           A   865    
+                           A   866    ;	Basic Disk Operating System	-Console Portion
+                           A   867    ;	convert these XIOS calls to direct BDOS calls
+                           A   868    
+                           A   869    
+                           A   870    	public		Bconst, Bconin, Blist, Bconout			;for XIOS Jump Table in AXIOS.ASM
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  18
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A   871    
+                           A   872    
+                           A   873    	IF	UseResBDOSforXIOScons
+                           A   874    
+                           A   875    Bconst:			LD		E,0FEh				;get console status
+                           A   876    			LD		C,6				;Function 6 direct console I/O
+                           A   877    			JR		CnsFuncIX
+                           A   878    	ELSE
+C0E9ED DD2A DB E3          A   879    			LD		IX,(ReadyListRoot & %FFFF)
+C0E9F1 3E0F                A   880    Bconst:			LD		A,0Fh
+C0E9F3 DDA60E              A   881    			AND		A,(IX +PD_List_Console)
+C0E9F6 57                  A   882    			LD		D,A
+C0E9F7 52CD 97 3B C0       A   883    			CALL.IL		ConsoleStatusADL
+                           A   884    
+C0E9FC C9                  A   885    			RET
+                           A   886    	ENDIF
+                           A   887    
+                           A   888    
+                           A   889    	IF	UseResBDOSforXIOScons
+                           A   890    
+                           A   891    Bconin:			LD		C,3
+                           A   892    			JR		CnsFuncIX			;Function 3 Raw Console Input
+                           A   893    	ELSE
+                           A   894    
+C0E9FD DD2A DB E3          A   895    Bconin:			LD		IX,(ReadyListRoot & %FFFF)
+C0EA01 3E0F                A   896    			LD		A,0Fh
+C0EA03 DDA60E              A   897    			AND		A,(IX +PD_List_Console)
+C0EA06 57                  A   898    			LD		D,A
+C0EA07 52CD AD 3B C0       A   899    			CALL.IL		ConsoleInputADL
+                           A   900    
+C0EA0C C9                  A   901    			RET
+                           A   902    	ENDIF
+                           A   903    
+C0EA0D 59                  A   904    Blist:			LD		E,C
+C0EA0E 0E05                A   905    			LD		C,5
+C0EA10 18 10               A   906    			JR		CnsFuncIX			;can't imagine any app makingdirect XIOS or BIOS calls to u
+                           A   907    
+                           A   908    
+                           A   909    	IF	UseResBDOSforXIOScons
+                           A   910    
+                           A   911    Bconout:		LD		E,C
+                           A   912    			LD		C,4				;Function4 Raw Console Output
+                           A   913    	ELSE
+                           A   914    
+C0EA12 DD2A DB E3          A   915    Bconout:		LD		IX,(ReadyListRoot & %FFFF)
+C0EA16 3E0F                A   916    			LD		A,0Fh
+C0EA18 DDA60E              A   917    			AND		A,(IX +PD_List_Console)
+C0EA1B 57                  A   918    			LD		D,A
+C0EA1C 52CD 64 3C C0       A   919    			CALL.IL		ConsoleOutputADL
+                           A   920    
+C0EA21 C9                  A   921    			RET
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  19
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A   922    	ENDIF
+                           A   923    
+                           A   924    
+C0EA22 DD2A DB E3          A   925    CnsFuncIX:		LD		IX,(ReadyListRoot & %FFFF)
+                           A   926    
+C0EA26 21 32 EA            A   927    CnsFunc:		LD		HL,FuncTab & %FFFF
+C0EA29 0600                A   928    			LD		B,00
+C0EA2B 09                  A   929    			ADD		HL,BC
+C0EA2C 09                  A   930    			ADD		HL,BC
+C0EA2D ED27                A   931    			LD		HL,(HL)
+C0EA2F 4B                  A   932    			LD		C,E
+C0EA30 42                  A   933    			LD		B,D				;move passed parameters to BC
+C0EA31 E9                  A   934    			JP		(HL)
+                           A   935    
+                           A   936    
+                           A   937    ;	dispatch table for Console functions
+                           A   938    
+C0EA32 54E8                A   939    FuncTab:		dw		Reboot
+C0EA34 4AEA                A   940    			dw		Func1				;Console Input
+C0EA36 4FEA                A   941    			dw		Func2				;Console Output
+C0EA38 55EA                A   942    			dw		Func3				;Raw Console Input
+C0EA3A 5AEA                A   943    			dw		Func4				;Raw Console Output
+C0EA3C 63EA                A   944    			dw		Func5				;List Output
+C0EA3E 76EA                A   945    			dw		Func6				;Direct Console I/O
+C0EA40 C5EA                A   946    			dw		Func7				;Get I/O Byte
+C0EA42 C6EA                A   947    			dw		Func8				;Set I/O Byte
+C0EA44 B4EA                A   948    			dw		Func9				;Print String
+C0EA46 BAEA                A   949    			dw		Func10				;Read Console Buffer
+C0EA48 C0EA                A   950    			dw		Func11				;Get Console Status
+                           A   951    
+                           A   952    
+                           A   953    ;	Bdos console input / return console character with echo
+                           A   954    
+C0EA4A CD 86 EB            A   955    Func1:			CALL		ConEch & %FFFF			;get byte and test
+C0EA4D 6F                  A   956    			LD		L,A
+C0EA4E C9                  A   957    			RET
+                           A   958    
+                           A   959    
+                           A   960    ;	Bdos console output / write console character with tab expansion
+                           A   961    
+C0EA4F CD 16 EB            A   962    Func2:			CALL		AttCns & %FFFF
+C0EA52 C3 ED EC            A   963    			JP		TabOut & %FFFF
+                           A   964    
+                           A   965    
+                           A   966    ;	raw console input / return raw unattached character
+                           A   967    
+C0EA55 CD 08 EB            A   968    Func3:			CALL		RawAttCns & %FFFF
+C0EA58 18 46               A   969    			JR		DirInp
+                           A   970    
+                           A   971    
+                           A   972    ;	raw console output / write raw unattached console character
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  20
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A   973    
+C0EA5A CD 08 EB            A   974    Func4:			CALL		RawAttCns & %FFFF
+C0EA5D 52CD 64 3C C0       A   975    			CALL.IL		ConsoleOutputADL			;XIOS Conout
+C0EA62 C9                  A   976    			RET
+                           A   977    
+                           A   978    ;	list output / write list character
+                           A   979    
+C0EA63 CD CB EA            A   980    Func5:			CALL		TestLstAtt & %FFFF
+                           A   981    
+                           A   982    
+                           A   983    ;	write to list device if already attached
+                           A   984    
+C0EA66 CA 88 EA            A   985    			JP		Z,ListOutput & %FFFF		;XIOS Listout
+                           A   986    
+C0EA69 C5                  A   987    			PUSH		BC				;must attach list device first
+C0EA6A D5                  A   988    			PUSH		DE
+C0EA6B 0E9E                A   989    			LD		C,158				;Attach List Device
+C0EA6D 52CD 43 10 C0       A   990    			CALL.IL		Xdos.ADL
+                           A   991    
+C0EA72 D1                  A   992    			POP		DE
+C0EA73 C1                  A   993    			POP		BC
+C0EA74 18 12               A   994    			JR		ListOutput
+                           A   995    
+                           A   996    
+                           A   997    ;	direct console I/O		(E register contents appear in C)
+                           A   998    
+                           A   999    ;	E =	character	console output
+                           A  1000    ;	E =	FF		read / status (returns immmediately with a character or if none, a 00)
+                           A  1001    ;	E =	FE		status
+                           A  1002    ;	E =	FD		read (suspends if no character available)
+                           A  1003    
+C0EA76 CD 08 EB            A  1004    Func6:			CALL		RawAttCns & %FFFF
+C0EA79 79                  A  1005    			LD		A,C
+C0EA7A 3C                  A  1006    			INC		A
+C0EA7B 28 0C               A  1007    			JR		Z,StsDirInp
+                           A  1008    
+C0EA7D 3C                  A  1009    			INC		A
+C0EA7E 28 1B               A  1010    			JR		Z,StsInp
+                           A  1011    
+C0EA80 3C                  A  1012    			INC		A
+C0EA81 28 1D               A  1013    			JR		Z,DirInp
+                           A  1014    
+C0EA83 52CD 64 3C C0       A  1015    			CALL.IL		ConsoleOutputADL			;direct to XIOS Conout
+C0EA88 C9                  A  1016    ListOutput:		RET
+                           A  1017    
+                           A  1018    
+                           A  1019    ;	get console input or status  -perform the FF function within Function 6
+                           A  1020    
+C0EA89 D5                  A  1021    StsDirInp:		PUSH		DE
+C0EA8A CD 41 EC            A  1022    			CALL		TryStatus & %FFFF
+                           A  1023    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  21
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0EA8D D1                  A  1024    			POP		DE
+C0EA8E B7                  A  1025    			OR		A,A
+C0EA8F 20 0F               A  1026    			JR		NZ,DirInp			;go get the character
+                           A  1027    
+                           A  1028    	if	RespectCPM
+C0EA91 0E8E                A  1029    			LD		C,142				;Dispatch
+C0EA93 52CD 43 10 C0       A  1030    			CALL.IL		Xdos.ADL			;this could be a CP/M program that polls for cosole inp
+                           A  1031    	endif
+C0EA98 AF                  A  1032    			XOR		A,A
+C0EA99 6F                  A  1033    			LD		L,A				;indicate that nothing was found
+C0EA9A C9                  A  1034    			RET
+                           A  1035    
+                           A  1036    
+                           A  1037    ;	direct console status input
+                           A  1038    
+C0EA9B CD 41 EC            A  1039    StsInp:			CALL		TryStatus & %FFFF
+C0EA9E 6F                  A  1040    			LD		L,A
+C0EA9F C9                  A  1041    			RET
+                           A  1042    
+                           A  1043    
+                           A  1044    ;	try direct console input
+                           A  1045    
+C0EAA0 21 B5 EF            A  1046    DirInp:			LD		HL,KbChar & %FFFF
+                           A  1047    	;		CALL		OfstHL & %FFFF
+                           A  1048    	OffsetHL
+                           A+ 1048    	;	PUSH	AF
+C0EAA3 7A                  A+ 1048    		LD		A,D
+C0EAA4 85                  A+ 1048    		ADD		A,L
+C0EAA5 6F                  A+ 1048    		LD		L,A
+C0EAA6 3E00                A+ 1048    		LD		A,00
+C0EAA8 8C                  A+ 1048    		ADC		A,H
+C0EAA9 67                  A+ 1048    		LD		H,A
+                           A+ 1048    	;	POP	AF
+                           A+ 1048    		endmac
+C0EAAA 7E                  A  1049    			LD		A,(HL)
+C0EAAB 3600                A  1050    			LD		(HL),00
+C0EAAD B7                  A  1051    			OR		A,A
+C0EAAE 52CC AD 3B C0       A  1052    			CALL.IL		Z,ConsoleInputADL
+                           A  1053    
+                           A  1054    	;		LD		L,A
+C0EAB3 C9                  A  1055    			RET
+                           A  1056    
+                           A  1057    
+                           A  1058    ;	print string / write line until $ encountered
+                           A  1059    
+C0EAB4 CD 16 EB            A  1060    Func9:			CALL		AttCns & %FFFF			;BC = string address
+                           A  1061    		;	CALL		RawAttCns & %FFFF		;
+                           A  1062    
+C0EAB7 C3 AB ED            A  1063    			JP		PrintString & %FFFF		;out to console
+                           A  1064    
+                           A  1065    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  22
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1066    ;	read console buffer / read a buffered console line
+                           A  1067    
+C0EABA CD 16 EB            A  1068    Func10:			CALL		AttCns & %FFFF
+                           A  1069    		;	CALL		RawAttCns & %FFFF
+C0EABD C3 BB ED            A  1070    			JP		Read & %FFFF
+                           A  1071    
+                           A  1072    
+                           A  1073    ;	check console status
+                           A  1074    
+C0EAC0 CD DB EA            A  1075    Func11:			CALL		TestCnsAtt & %FFFF
+                           A  1076    
+C0EAC3 28 02               A  1077    			JR		Z,DoConBrk
+                           A  1078    
+                           A  1079    
+                           A  1080    
+                           A  1081    ;	Get or Set I/O Byte / not implemented under MP/M II
+                           A  1082    
+C0EAC5 AF                  A  1083    Func7:			XOR		A,A
+                           A  1084    	;		LD		L,A
+                           A  1085    	;	EI
+C0EAC6 C9                  A  1086    Func8:			RET
+                           A  1087    
+                           A  1088    
+C0EAC7 CD A3 EB            A  1089    DoConBrk:		CALL		ConBrk & %FFFF
+                           A  1090    	;		LD		L,A
+                           A  1091    	;	EI
+C0EACA C9                  A  1092    			RET
+                           A  1093    
+                           A  1094    
+                           A  1095    
+                           A  1096    ;	get process list number / test to determine if list is attached, 0 = detached,
+                           A  1097    
+                           A  1098    	external	ListAttachTable
+                           A  1099    
+C0EACB F3                  A  1100    TestLstAtt:		DI
+C0EACC DD7E0E              A  1101    			LD		A,(IX +PD_List_Console)
+                           A  1102    
+C0EACF E6F0                A  1103    			AND		A,%F0
+C0EAD1 0F                  A  1104    			RRCA
+C0EAD2 0F                  A  1105    			RRCA
+C0EAD3 0F                  A  1106    			RRCA
+C0EAD4 0F                  A  1107    			RRCA
+C0EAD5 F5                  A  1108    			PUSH		AF
+                           A  1109    
+C0EAD6 21 2D E6            A  1110    			LD		HL,ListAttachTable & %FFFF	;in XDOS
+C0EAD9 18 0A               A  1111    			JR		AttCmn
+                           A  1112    
+                           A  1113    
+                           A  1114    ;	get next process link / test to determine if console is attached, 0 = detached
+                           A  1115    
+                           A  1116    	external	ConAttachTable
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  23
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1117    
+C0EADB F3                  A  1118    TestCnsAtt:		DI
+C0EADC DD7E0E              A  1119    			LD		A,(IX +PD_List_Console)
+                           A  1120    
+C0EADF E60F                A  1121    			AND		A,%0F				;mask for console
+C0EAE1 F5                  A  1122    			PUSH		AF
+C0EAE2 21 EA E3            A  1123    			LD		HL,ConAttachTable & %FFFF	;in XDOS
+                           A  1124    
+C0EAE5 5F                  A  1125    AttCmn:			LD		E,A
+C0EAE6 1600                A  1126    			LD		D,00				;Console or List in DE ready as an index factor
+                           A  1127    
+C0EAE8 FD21 A3 EF          A  1128    			LD		IY,CompCol & %FFFF
+C0EAEC FD19                A  1129    			ADD		IY,DE
+                           A  1130    
+C0EAEE 19                  A  1131    			ADD		HL,DE
+C0EAEF 19                  A  1132    			ADD		HL,DE				;make pointer to process for console
+                           A  1133    
+C0EAF0 ED1200              A  1134    			LEA		DE,IX +PD_Link
+C0EAF3 ED27                A  1135    			LD		HL,(HL)
+C0EAF5 EB                  A  1136    			EX		DE,HL
+C0EAF6 ED52                A  1137    			SBC		HL,DE				;compare
+C0EAF8 EB                  A  1138    			EX		DE,HL
+C0EAF9 28 08               A  1139    			JR		Z,TestExt			;if process is the same
+                           A  1140    
+                           A  1141    
+                           A  1142    ;	set next link in process list
+                           A  1143    
+C0EAFB 7E                  A  1144    			LD		A,(HL)				;get hi pointer to acc
+C0EAFC 2B                  A  1145    			DEC		HL				;point to low pointer
+C0EAFD B6                  A  1146    			OR		A,(HL)				;test for zero
+C0EAFE 20 03               A  1147    			JR		NZ,TestExt
+                           A  1148    
+C0EB00 ED3F                A  1149    			LD		(HL),IX				;was 0000, so insert address of our PD into table
+C0EB02 AF                  A  1150    			XOR		A,A		;;;;;;;;;;;		;attach ok
+                           A  1151    
+C0EB03 FB                  A  1152    TestExt:		EI
+C0EB04 D1                  A  1153    			POP		DE				;This is how Console # is moved from A to D
+C0EB05 1E00                A  1154    			LD		E,00				;cns required flag false
+C0EB07 C9                  A  1155    			RET
+                           A  1156    
+                           A  1157    
+                           A  1158    ;CompCol:		equ		NumOfConsoles * 0			;true if computing column position
+                           A  1159    ;StrtCol:		equ		NumOfConsoles *1			;starting column position after read
+                           A  1160    ;Column:		equ		NumOfConsoles *2			;column position
+                           A  1161    ;KbChar:		equ		NumOfConsoles *3			;initial character = 00
+                           A  1162    ;ListCP:		equ		NumOfConsoles *4			;^P toggle
+                           A  1163    
+                           A  1164    
+                           A  1165    ;	set process as direct console I/O
+                           A  1166    
+C0EB08 DD2A DB E3          A  1167    RawAttCns:		LD		IX,(ReadyListRoot & %FFFF)
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  24
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0EB0C DDCB06FE            A  1168    			SET		7,(IX +PD_name_0)			;set direct I/O
+C0EB10 DDCB09FE            A  1169    			SET		7,(IX +PD_name_3)			;set simulated live keyboard
+C0EB14 18 0C               A  1170    			JR		AttUnAtt
+                           A  1171    
+                           A  1172    
+                           A  1173    ;	set process with Bdos console I/O
+                           A  1174    
+C0EB16 DD2A DB E3          A  1175    AttCns:			LD		IX,(ReadyListRoot & %FFFF)
+                           A  1176    
+                           A  1177    	;		BIT		7,(IX +PD_name_0)
+                           A  1178    	;		JR		NZ,AttUnAtt			;added 3 Dec 2024 to test if already set for directI/O
+                           A  1179    
+                           A  1180    
+                           A  1181    
+C0EB1A DDCB06BE            A  1182    			RES		7,(IX +PD_name_0)			;reset direct I/O
+C0EB1E DDCB09BE            A  1183    			RES		7,(IX +PD_name_3)			;reset simulated live keyboard
+                           A  1184    
+                           A  1185    
+                           A  1186    ;	attach console if required
+                           A  1187    
+C0EB22 CD DB EA            A  1188    AttUnAtt:		CALL		TestCnsAtt & %FFFF
+C0EB25 1EFF                A  1189    			LD		E,0FFh
+C0EB27 C8                  A  1190    			RET		Z				;console required flag true
+                           A  1191    
+C0EB28 C5                  A  1192    			PUSH		BC
+C0EB29 D5                  A  1193    			PUSH		DE
+C0EB2A FDE5                A  1194    			PUSH		IY
+C0EB2C 0E92                A  1195    			LD		C,146				;Attach
+C0EB2E 52CD 43 10 C0       A  1196    			CALL.IL		Xdos.ADL
+                           A  1197    
+C0EB33 FDE1                A  1198    			POP		IY
+C0EB35 D1                  A  1199    			POP		DE
+C0EB36 D5                  A  1200    			PUSH		DE				;restore DE
+C0EB37 CD 1F EC            A  1201    			CALL		DsplyAtchMsg & %FFFF
+                           A  1202    
+C0EB3A D1                  A  1203    			POP		DE
+C0EB3B C1                  A  1204    			POP		BC
+C0EB3C C9                  A  1205    			RET
+                           A  1206    
+                           A  1207    
+                           A  1208    ;	offset HL by console # in D
+                           A  1209    
+                           A  1210    ;OfstHL:		PUSH		DE
+                           A  1211    ;			LD		E,D
+                           A  1212    ;			LD		D,00
+                           A  1213    ;			ADD		HL,DE
+                           A  1214    ;			POP		DE
+                           A  1215    ;			RET
+                           A  1216    
+                           A  1217    
+                           A  1218    ;			console handlers
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  25
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1219    
+                           A  1220    ;	get console status
+                           A  1221    
+C0EB3D D5                  A  1222    ConstX:			PUSH		DE
+C0EB3E DDE5                A  1223    			PUSH		IX
+C0EB40 FDE5                A  1224    			PUSH		IY
+                           A  1225    
+C0EB42 DD560E              A  1226    			LD		D,(IX +PD_List_Console)
+                           A  1227    
+C0EB45 52CD 97 3B C0       A  1228    			CALL.IL		ConsoleStatusADL			;direct from the XIOS Constat
+                           A  1229    
+C0EB4A FDE1                A  1230    			POP		IY
+C0EB4C DDE1                A  1231    			POP		IX
+C0EB4E D1                  A  1232    			POP		DE
+C0EB4F C9                  A  1233    			RET
+                           A  1234    
+                           A  1235    
+                           A  1236    ;	get keyboard data / returns charcter and condition code = NZ if raw input
+                           A  1237    
+C0EB50 DD2A DB E3          A  1238    ConinX:			LD		IX,(ReadyListRoot & %FFFF)
+C0EB54 DDCB067E            A  1239    			BIT		7,(IX +PD_name_0)			;test for direct I/O
+                           A  1240    
+C0EB58 DD560E              A  1241    			LD		D,(IX +PD_List_Console)
+                           A  1242    
+C0EB5B D5                  A  1243    			PUSH		DE
+C0EB5C F5                  A  1244    			PUSH		AF
+C0EB5D DDE5                A  1245    			PUSH		IX
+C0EB5F FDE5                A  1246    			PUSH		IY
+C0EB61 52CD AD 3B C0       A  1247    			CALL.IL		ConsoleInputADL			;get byte from console direct from XIOS
+                           A  1248    
+C0EB66 FDE1                A  1249    			POP		IY
+C0EB68 DDE1                A  1250    			POP		IX
+C0EB6A 47                  A  1251    			LD		B,A
+C0EB6B F1                  A  1252    			POP		AF				;recover mask result
+C0EB6C 78                  A  1253    			LD		A,B
+C0EB6D D1                  A  1254    			POP		DE
+C0EB6E C9                  A  1255    			RET
+                           A  1256    
+                           A  1257    
+                           A  1258    ;	test pending input / read console character to A, attach console character if
+                           A  1259    
+C0EB6F CD 16 EB            A  1260    Conin:			CALL		AttCns & %FFFF
+                           A  1261    
+C0EB72 21 B5 EF            A  1262    			LD		HL,KbChar & %FFFF
+                           A  1263    	;		CALL		OfstHL & %FFFF
+                           A  1264    	OffsetHL
+                           A+ 1264    	;	PUSH	AF
+C0EB75 7A                  A+ 1264    		LD		A,D
+C0EB76 85                  A+ 1264    		ADD		A,L
+C0EB77 6F                  A+ 1264    		LD		L,A
+C0EB78 3E00                A+ 1264    		LD		A,00
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  26
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0EB7A 8C                  A+ 1264    		ADC		A,H
+C0EB7B 67                  A+ 1264    		LD		H,A
+                           A+ 1264    	;	POP	AF
+                           A+ 1264    		endmac
+C0EB7C 7E                  A  1265    			LD		A,(HL)
+C0EB7D 3600                A  1266    			LD		(HL),00
+C0EB7F B7                  A  1267    			OR		A
+C0EB80 C0                  A  1268    			RET		NZ
+                           A  1269    
+                           A  1270    
+                           A  1271    ;	no previous keyboard character ready
+                           A  1272    
+C0EB81 CD BE EB            A  1273    			CALL		GetChr & %FFFF			;get character externally and test it
+                           A  1274    
+C0EB84 18 E9               A  1275    			JR		Conin				;only exit is with keyboard <> 0
+                           A  1276    
+                           A  1277    
+                           A  1278    ;	BDOS console input control test / read character with echo
+                           A  1279    
+C0EB86 CD 6F EB            A  1280    ConEch:			CALL		Conin & %FFFF
+                           A  1281    
+C0EB89 CD 94 EB            A  1282    			CALL		EchoC & %FFFF
+                           A  1283    
+C0EB8C D8                  A  1284    			RET		C				;echo character
+                           A  1285    
+C0EB8D F5                  A  1286    			PUSH		AF
+C0EB8E 4F                  A  1287    			LD		C,A
+C0EB8F CD ED EC            A  1288    			CALL		TabOut & %FFFF
+                           A  1289    
+C0EB92 F1                  A  1290    			POP		AF
+C0EB93 C9                  A  1291    			RET						;with character in A
+                           A  1292    
+                           A  1293    
+                           A  1294    ;	test control characters / echo character if graphic, 'M' -64, 'J' -64, TAB or BS
+                           A  1295    
+C0EB94 FE0D                A  1296    EchoC:			CP		A,'M' -64
+C0EB96 C8                  A  1297    			RET		Z
+                           A  1298    
+C0EB97 FE0A                A  1299    			CP		A,'J' -64
+C0EB99 C8                  A  1300    			RET		Z
+                           A  1301    
+C0EB9A FE09                A  1302    			CP		A,'	'			;tab
+C0EB9C C8                  A  1303    			RET		Z
+                           A  1304    
+C0EB9D FE08                A  1305    			CP		A,'H' -64
+C0EB9F C8                  A  1306    			RET		Z
+                           A  1307    
+C0EBA0 FE20                A  1308    			CP		A,' '
+C0EBA2 C9                  A  1309    			RET						;carry set if not graphic
+                           A  1310    
+                           A  1311    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  27
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1312    ;	set console status / check for character ready
+                           A  1313    
+C0EBA3 CD 3D EB            A  1314    ConBrk:			CALL		ConstX & %FFFF			;get character status directly from the XIOS
+                           A  1315    
+C0EBA6 E601                A  1316    			AND		A,01
+C0EBA8 F5                  A  1317    			PUSH		AF
+C0EBA9 21 B5 EF            A  1318    			LD		HL,KbChar & %FFFF
+                           A  1319    	;		CALL		OfstHL & %FFFF
+                           A  1320    	OffsetHL
+                           A+ 1320    	;	PUSH	AF
+C0EBAC 7A                  A+ 1320    		LD		A,D
+C0EBAD 85                  A+ 1320    		ADD		A,L
+C0EBAE 6F                  A+ 1320    		LD		L,A
+C0EBAF 3E00                A+ 1320    		LD		A,00
+C0EBB1 8C                  A+ 1320    		ADC		A,H
+C0EBB2 67                  A+ 1320    		LD		H,A
+                           A+ 1320    	;	POP	AF
+                           A+ 1320    		endmac
+C0EBB3 F1                  A  1321    			POP		AF
+C0EBB4 20 06               A  1322    			JR		NZ,PgetChr			;jump if character to read in
+                           A  1323    
+C0EBB6 7E                  A  1324    			LD		A,(HL)
+C0EBB7 B7                  A  1325    			OR		A,A
+C0EBB8 C8                  A  1326    			RET		Z				;return if no character in KbChar either
+                           A  1327    
+C0EBB9 C3 C9 EC            A  1328    			JP		ConB1 & %FFFF			;active keyboard
+                           A  1329    
+                           A  1330    
+                           A  1331    ;	zero memory at (HL)
+                           A  1332    
+C0EBBC 3600                A  1333    PgetChr:		LD		(HL),00				;clear keyboard character to prepare new character
+                           A  1334    
+                           A  1335    
+                           A  1336    ;	character ready, read it, entry used by Conin
+                           A  1337    
+C0EBBE CD 50 EB            A  1338    GetChr:			CALL		ConinX & %FFFF			;into A
+C0EBC1 C2 BC EC            A  1339    			JP		NZ,ConB0 & %FFFF		;skip character testing if pd name.F0 is on
+                           A  1340    
+C0EBC4 FE13                A  1341    			CP		'S' -64
+C0EBC6 20 15               A  1342    			JR		NZ,NotCtS			;check stop screen function
+                           A  1343    
+                           A  1344    
+                           A  1345    ;	found ^S, read next character, dive into console input
+                           A  1346    
+C0EBC8 CD 50 EB            A  1347    GetCtlQ:		CALL		ConinX & %FFFF
+                           A  1348    
+C0EBCB FE03                A  1349    			CP		A,'C' -64
+C0EBCD CA 70 EC            A  1350    			JP		Z,ControlC & %FFFF		;^C implies reboot
+                           A  1351    
+C0EBD0 FE11                A  1352    			CP		A,'Q' -64
+C0EBD2 28 07               A  1353    			JR		Z,GotCtlQ
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  28
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1354    
+C0EBD4 0E07                A  1355    			LD		C,'G' -64
+C0EBD6 CD 60 ED            A  1356    			CALL		ConoutX1 & %FFFF		;send a bell to the console
+                           A  1357    
+C0EBD9 18 ED               A  1358    			JR		GetCtlQ
+                           A  1359    
+                           A  1360    
+                           A  1361    ;	resume output after ^Q
+                           A  1362    
+C0EBDB AF                  A  1363    GotCtlQ:		XOR		A
+C0EBDC C9                  A  1364    			RET
+                           A  1365    
+                           A  1366    
+                           A  1367    ;	test for ^Q and ^D / not a ^S, not a ^Q ?
+                           A  1368    
+C0EBDD FE11                A  1369    NotCtS:			CP		A,'Q' -64
+C0EBDF 28 FA               A  1370    			JR		Z,GotCtlQ			;if so resume output
+                           A  1371    
+                           A  1372    
+                           A  1373    ;	ignore ^Q 's
+                           A  1374    
+C0EBE1 FE04                A  1375    NotCtQ:			CP		A,'D' -64
+C0EBE3 C2 6C EC            A  1376    			JP		NZ,NotCtD & %FFFF		;if not test for terminate
+                           A  1377    
+                           A  1378    
+                           A  1379    ;	found ^D, detach console, ^D is ignored if in submit in progress
+                           A  1380    
+C0EBE6 2180FF              A  1381    			LD		HL,SystemDataPage +128 & %FFFF
+                           A  1382    	;		CALL		OfstHL & %FFFF			;submit flag array for this console
+                           A  1383    	OffsetHL
+                           A+ 1383    	;	PUSH	AF
+C0EBE9 7A                  A+ 1383    		LD		A,D
+C0EBEA 85                  A+ 1383    		ADD		A,L
+C0EBEB 6F                  A+ 1383    		LD		L,A
+C0EBEC 3E00                A+ 1383    		LD		A,00
+C0EBEE 8C                  A+ 1383    		ADC		A,H
+C0EBEF 67                  A+ 1383    		LD		H,A
+                           A+ 1383    	;	POP	AF
+                           A+ 1383    		endmac
+C0EBF0 7E                  A  1384    			LD		A,(HL)				;get flag
+C0EBF1 B7                  A  1385    			OR		A
+C0EBF2 3E00                A  1386    			LD		A,00				;set as 0
+C0EBF4 C0                  A  1387    			RET		NZ				;but not if it was non-0
+                           A  1388    
+C0EBF5 D5                  A  1389    			PUSH		DE
+C0EBF6 21 BB EF            A  1390    			LD		HL,ListCP & %FFFF
+                           A  1391    	;		CALL		OfstHL & %FFFF
+                           A  1392    	OffsetHL
+                           A+ 1392    	;	PUSH	AF
+C0EBF9 7A                  A+ 1392    		LD		A,D
+C0EBFA 85                  A+ 1392    		ADD		A,L
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  29
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0EBFB 6F                  A+ 1392    		LD		L,A
+C0EBFC 3E00                A+ 1392    		LD		A,00
+C0EBFE 8C                  A+ 1392    		ADC		A,H
+C0EBFF 67                  A+ 1392    		LD		H,A
+                           A+ 1392    	;	POP	AF
+                           A+ 1392    		endmac
+                           A  1393    
+                           A  1394    ;	if ^D and ^P, then detach list
+                           A  1395    
+C0EC00 7E                  A  1396    			LD		A,(HL)
+C0EC01 B7                  A  1397    			OR		A
+C0EC02 28 07               A  1398    			JR		Z,NotCtlP
+                           A  1399    
+C0EC04 0E9F                A  1400    			LD		C,159				;Detach List Device
+C0EC06 52CD 43 10 C0       A  1401    			CALL.IL		Xdos.ADL
+                           A  1402    
+                           A  1403    
+                           A  1404    ;	detatch - attach Console
+                           A  1405    
+C0EC0B 0E93                A  1406    NotCtlP:		LD		C,147				;Detach Console
+C0EC0D 52CD 43 10 C0       A  1407    			CALL.IL		Xdos.ADL
+                           A  1408    
+                           A  1409    
+                           A  1410    ;	then attach console back unless console not required
+                           A  1411    
+C0EC12 D1                  A  1412    			POP		DE
+C0EC13 7B                  A  1413    			LD		A,E
+C0EC14 B7                  A  1414    			OR		A,A
+C0EC15 C8                  A  1415    			RET		Z				;return now if console not required
+                           A  1416    
+C0EC16 D5                  A  1417    			PUSH		DE
+C0EC17 0E92                A  1418    			LD		C,146				;Attach Console
+C0EC19 52CD 43 10 C0       A  1419    			CALL.IL		Xdos.ADL
+                           A  1420    
+C0EC1E D1                  A  1421    			POP		DE
+                           A  1422    
+                           A  1423    
+                           A  1424    ;	show attached process / print console attach message
+                           A  1425    
+C0EC1F 01 7A EF            A  1426    DsplyAtchMsg:		LD		BC,AtchMsg & %FFFF
+C0EC22 CD 9F ED            A  1427    			CALL		Xprint & %FFFF
+                           A  1428    
+C0EC25 2A DB E3            A  1429    			LD		HL,(ReadyListRoot & %FFFF)
+                           A  1430    
+                           A  1431    
+                           A  1432    ;	print process name & 'M' -64,'J' -64 on console
+                           A  1433    
+                           A  1434    	public		DsplyNm	
+                           A  1435    
+C0EC28 CD 5A EC            A  1436    DsplyNm:		CALL		PdsplyNm & %FFFF
+                           A  1437    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  30
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1438    
+                           A  1439    ;	output 'M' -64,'J' -64 without ConBrk calls
+                           A  1440    
+C0EC2B 0E0D                A  1441    XcrLF:			LD		C,'M' -64
+C0EC2D CD 60 ED            A  1442    			CALL		ConoutX1 & %FFFF
+                           A  1443    
+C0EC30 0E0A                A  1444    			LD		C,'J' -64
+C0EC32 CD 60 ED            A  1445    			CALL		ConoutX1 & %FFFF
+                           A  1446    
+C0EC35 AF                  A  1447    			XOR		A,A
+C0EC36 C9                  A  1448    			RET
+                           A  1449    
+                           A  1450    
+                           A  1451    ;	get next process and cr,lf	-used by BNKBDOS only
+                           A  1452    
+                           A  1453    	public		GetProcessCRlf
+                           A  1454    
+C0EC37 DD2A DB E3          A  1455    GetProcessCRlf:		LD		IX,(ReadyListRoot & %FFFF)
+C0EC3B CD DB EA            A  1456    			CALL		TestCnsAtt & %FFFF
+                           A  1457    
+C0EC3E 28 EB               A  1458    			JR		Z,XcrLF
+                           A  1459    
+C0EC40 C9                  A  1460    			RET
+                           A  1461    
+                           A  1462    
+                           A  1463    ;	try console status
+                           A  1464    
+                           A  1465    
+C0EC41 21 B5 EF            A  1466    TryStatus:		LD		HL,KbChar & %FFFF
+                           A  1467    	;		CALL		OfstHL & %FFFF
+                           A  1468    	OffsetHL
+                           A+ 1468    	;	PUSH	AF
+C0EC44 7A                  A+ 1468    		LD		A,D
+C0EC45 85                  A+ 1468    		ADD		A,L
+C0EC46 6F                  A+ 1468    		LD		L,A
+C0EC47 3E00                A+ 1468    		LD		A,00
+C0EC49 8C                  A+ 1468    		ADC		A,H
+C0EC4A 67                  A+ 1468    		LD		H,A
+                           A+ 1468    	;	POP	AF
+                           A+ 1468    		endmac
+C0EC4B 7E                  A  1469    			LD		A,(HL)
+C0EC4C B7                  A  1470    			OR		A,A
+C0EC4D C0                  A  1471    			RET		NZ
+                           A  1472    
+C0EC4E 3E0F                A  1473    			LD		A,0Fh
+C0EC50 DDA60E              A  1474    			AND		A,(IX +PD_List_Console)
+C0EC53 57                  A  1475    			LD		D,A
+C0EC54 52CD 97 3B C0       A  1476    			CALL.IL		ConsoleStatusADL
+                           A  1477    
+C0EC59 C9                  A  1478    			RET
+                           A  1479    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  31
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1480    
+                           A  1481    ;	print process name
+                           A  1482    
+C0EC5A 010600              A  1483    PdsplyNm:		LD		BC,PD_name_0
+C0EC5D 09                  A  1484    			ADD		HL,BC
+C0EC5E 1E08                A  1485    			LD		E,8
+                           A  1486    
+C0EC60 4E                  A  1487    DspLoop:		LD		C,(HL)
+C0EC61 E5                  A  1488    			PUSH		HL				;pointer
+C0EC62 CD 5E ED            A  1489    			CALL		ConoutX & %FFFF	
+                           A  1490    
+C0EC65 E1                  A  1491    			POP		HL
+C0EC66 23                  A  1492    			INC		HL
+C0EC67 1D                  A  1493    			DEC		E
+C0EC68 20 F6               A  1494    			JR		NZ,DspLoop
+                           A  1495    
+C0EC6A 1C                  A  1496    			INC		E				;console required set true
+C0EC6B C9                  A  1497    			RET
+                           A  1498    
+                           A  1499    
+                           A  1500    ;	check for process terminate / not a ^D, ^C ?
+                           A  1501    
+C0EC6C FE03                A  1502    NotCtD:			CP		'C' -64
+C0EC6E 20 4C               A  1503    			JR		NZ,ConB0
+                           A  1504    
+                           A  1505    
+                           A  1506    ;	preset for process abort
+                           A  1507    
+C0EC70 2180FF              A  1508    ControlC:		LD		HL,SystemDataPage +128 & %FFFF	;submit flag array
+                           A  1509    	;		CALL		OfstHL & %FFFF
+                           A  1510    	OffsetHL
+                           A+ 1510    	;	PUSH	AF
+C0EC73 7A                  A+ 1510    		LD		A,D
+C0EC74 85                  A+ 1510    		ADD		A,L
+C0EC75 6F                  A+ 1510    		LD		L,A
+C0EC76 3E00                A+ 1510    		LD		A,00
+C0EC78 8C                  A+ 1510    		ADC		A,H
+C0EC79 67                  A+ 1510    		LD		H,A
+                           A+ 1510    	;	POP	AF
+                           A+ 1510    		endmac
+C0EC7A 7E                  A  1511    			LD		A,(HL)
+C0EC7B B7                  A  1512    			OR		A,A
+C0EC7C 28 0C               A  1513    			JR		Z,CtlCnt
+                           A  1514    
+C0EC7E E5                  A  1515    			PUSH		HL
+C0EC7F 01 87 EF            A  1516    			LD		BC,SubMsg & %FFFF
+C0EC82 CD CC EC            A  1517    			CALL		Query & %FFFF			;print message and  solicit an answer
+                           A  1518    
+C0EC85 E1                  A  1519    			POP		HL
+C0EC86 20 02               A  1520    			JR		NZ,CtlCnt
+                           A  1521    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  32
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0EC88 3600                A  1522    			LD		(HL),00
+                           A  1523    
+                           A  1524    
+                           A  1525    ;	test for supress abort flag
+                           A  1526    
+C0EC8A DD2A DB E3          A  1527    CtlCnt:			LD		IX,(ReadyListRoot & %FFFF)
+C0EC8E DDCB0D7E            A  1528    			BIT		7,(IX +PD_name_7)			;test if abort-proof
+C0EC92 28 06               A  1529    			JR		Z,NotCtlCsupr			;if not show abort
+                           A  1530    
+C0EC94 DDCB0CFE            A  1531    			SET		7,(IX +PD_name_6)			;indicate that an attempt was made
+C0EC98 AF                  A  1532    			XOR		A,A				;zero for fail
+C0EC99 C9                  A  1533    			RET
+                           A  1534    
+                           A  1535    
+                           A  1536    ;	show abort process and get keyboard / test to see if this is a user process
+                           A  1537    
+C0EC9A DD7E0F              A  1538    NotCtlCsupr:		LD		A,(IX+PD_MemSeg)
+C0EC9D B7                  A  1539    			OR		A,A
+C0EC9E C8                  A  1540    			RET		Z
+                           A  1541    
+C0EC9F 3C                  A  1542    			INC		A
+C0ECA0 C8                  A  1543    			RET		Z				;ignore ^C if system process running
+                           A  1544    
+C0ECA1 01 66 EF            A  1545    			LD		BC,AbtMsg1 & %FFFF
+C0ECA4 CD 9F ED            A  1546    			CALL		Xprint & %FFFF			;print 'Abort (Y/N) ?'
+                           A  1547    
+C0ECA7 2A DB E3            A  1548    			LD		HL,(ReadyListRoot & %FFFF)
+C0ECAA CD 5A EC            A  1549    			CALL		PdsplyNm & %FFFF
+                           A  1550    
+C0ECAD 01 70 EF            A  1551    			LD		BC,AbtMsg2 & %FFFF
+C0ECB0 CD CC EC            A  1552    			CALL		Query & %FFFF
+                           A  1553    
+C0ECB3 DD2A DB E3          A  1554    			LD		IX,(ReadyListRoot & %FFFF)
+C0ECB7 CA 54 E8            A  1555    			JP		Z,Reboot & %FFFF
+                           A  1556    
+C0ECBA AF                  A  1557    			XOR		A,A
+C0ECBB C9                  A  1558    			RET
+                           A  1559    
+                           A  1560    
+                           A  1561    ;	get byte from RAM / character in A, save it
+                           A  1562    
+C0ECBC 21 B5 EF            A  1563    ConB0:			LD		HL,KbChar & %FFFF
+                           A  1564    	;		CALL		OfstHL & %FFFF
+C0ECBF F5                  A  1565    		PUSH	AF
+                           A  1566    		OffsetHL
+                           A+ 1566    	;	PUSH	AF
+C0ECC0 7A                  A+ 1566    		LD		A,D
+C0ECC1 85                  A+ 1566    		ADD		A,L
+C0ECC2 6F                  A+ 1566    		LD		L,A
+C0ECC3 3E00                A+ 1566    		LD		A,00
+C0ECC5 8C                  A+ 1566    		ADC		A,H
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  33
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0ECC6 67                  A+ 1566    		LD		H,A
+                           A+ 1566    	;	POP	AF
+                           A+ 1566    		endmac
+C0ECC7 F1                  A  1567    		POP	AF
+C0ECC8 77                  A  1568    			LD		(HL),A
+                           A  1569    
+                           A  1570    
+                           A  1571    ;	set accumulator to 1 / return with A = true
+                           A  1572    
+C0ECC9 3E01                A  1573    ConB1			LD		A,01
+C0ECCB C9                  A  1574    			RET
+                           A  1575    
+                           A  1576    
+                           A  1577    ;	print message and get answer
+                           A  1578    
+C0ECCC CD 9F ED            A  1579    Query:			CALL		Xprint & %FFFF
+                           A  1580    
+C0ECCF CD 50 EB            A  1581    EatCtlC			CALL		ConinX & %FFFF
+                           A  1582    
+C0ECD2 E67F                A  1583    			AND		7Fh
+C0ECD4 FE03                A  1584    			CP		'C' -64
+C0ECD6 28 F7               A  1585    			JR		Z,EatCtlC
+                           A  1586    
+C0ECD8 F5                  A  1587    			PUSH		AF				;save answer
+C0ECD9 4F                  A  1588    			LD		C,A
+C0ECDA CD 60 ED            A  1589    			CALL		ConoutX1 & %FFFF		;print it
+                           A  1590    
+C0ECDD 0E0D                A  1591    			LD		C,'M' -64
+C0ECDF CD 60 ED            A  1592    			CALL		ConoutX1 & %FFFF
+                           A  1593    
+C0ECE2 0E0A                A  1594    			LD		C,'J' -64			;do a line feed
+C0ECE4 CD 60 ED            A  1595    			CALL		ConoutX1 & %FFFF
+                           A  1596    
+C0ECE7 F1                  A  1597    			POP		AF				;recover answer
+C0ECE8 E65F                A  1598    			AND		5Fh				;force upper case
+C0ECEA FE59                A  1599    			CP		A,'Y'				;test if yes	
+C0ECEC C9                  A  1600    			RET
+                           A  1601    
+                           A  1602    
+                           A  1603    ;	test I/O for k.b. or console and get/send byte
+                           A  1604    ;	compute character position / write console character from C
+                           A  1605    ;	CompCol = true if computing column position
+                           A  1606    
+                           A  1607    		if	 ExpandTabSupp = False
+C0ECED                     A  1608    TabOut:						;it is safe to put tabs on the screen
+                           A  1609    		endif
+                           A  1610    
+C0ECED 21 A3 EF            A  1611    Conout:			LD		HL,CompCol & %FFFF
+                           A  1612    
+                           A  1613    	;		CALL		OfstHL & %FFFF
+                           A  1614    	OffsetHL
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  34
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A+ 1614    	;	PUSH	AF
+C0ECF0 7A                  A+ 1614    		LD		A,D
+C0ECF1 85                  A+ 1614    		ADD		A,L
+C0ECF2 6F                  A+ 1614    		LD		L,A
+C0ECF3 3E00                A+ 1614    		LD		A,00
+C0ECF5 8C                  A+ 1614    		ADC		A,H
+C0ECF6 67                  A+ 1614    		LD		H,A
+                           A+ 1614    	;	POP	AF
+                           A+ 1614    		endmac
+C0ECF7 7E                  A  1615    			LD		A,(HL)
+C0ECF8 B7                  A  1616    			OR		A,A
+C0ECF9 20 23               A  1617    			JR		NZ,CompOut
+                           A  1618    
+                           A  1619    
+                           A  1620    ;	write the character, then compute the column, write character from C
+                           A  1621    
+C0ECFB C5                  A  1622    			PUSH		BC
+C0ECFC CD 5E ED            A  1623    			CALL		ConoutX & %FFFF			;externally, to console
+                           A  1624    
+                           A  1625    
+                           A  1626    ;	get live keyboard simulation flag / test for simulated 'live keyboard', PD Name(3) = off
+                           A  1627    
+C0ECFF DD2A DB E3          A  1628    			LD		IX,(ReadyListRoot & %FFFF)
+C0ED03 DDCB097E            A  1629    			BIT		7,(IX +PD_name_3)			;ConBrk only if simulated live keyboard
+C0ED07 CC A3 EB            A  1630    			CALL		Z,ConBrk & %FFFF			;check for screen stop function
+                           A  1631    
+C0ED0A C1                  A  1632    			POP		BC
+C0ED0B C5                  A  1633    			PUSH		BC
+C0ED0C D5                  A  1634    			PUSH		DE				;recall and save character and console # and compute column
+                           A  1635    
+                           A  1636    
+                           A  1637    ;	may be copying to the list device
+                           A  1638    
+C0ED0D 21 BB EF            A  1639    			LD		HL,ListCP & %FFFF
+                           A  1640    	;		CALL		OfstHL & %FFFF
+                           A  1641    	OffsetHL
+                           A+ 1641    	;	PUSH	AF
+C0ED10 7A                  A+ 1641    		LD		A,D
+C0ED11 85                  A+ 1641    		ADD		A,L
+C0ED12 6F                  A+ 1641    		LD		L,A
+C0ED13 3E00                A+ 1641    		LD		A,00
+C0ED15 8C                  A+ 1641    		ADC		A,H
+C0ED16 67                  A+ 1641    		LD		H,A
+                           A+ 1641    	;	POP	AF
+                           A+ 1641    		endmac
+C0ED17 CB46                A  1642    			BIT		0,(HL)
+C0ED19 C4 63 EA            A  1643    			CALL		NZ,Func5 & %FFFF			;echo to printer if needed
+                           A  1644    
+C0ED1C D1                  A  1645    			POP		DE
+C0ED1D C1                  A  1646    			POP		BC				;recall the character and console #
+                           A  1647    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  35
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0ED1E 79                  A  1648    CompOut:		LD		A,C				;recall the character and compute the column position
+C0ED1F 21 AF EF            A  1649    			LD		HL,Column & %FFFF
+                           A  1650    	;		CALL		OfstHL & %FFFF			;A = character, HL= .column
+C0ED22 F5                  A  1651    	PUSH	AF
+                           A  1652    	OffsetHL
+                           A+ 1652    	;	PUSH	AF
+C0ED23 7A                  A+ 1652    		LD		A,D
+C0ED24 85                  A+ 1652    		ADD		A,L
+C0ED25 6F                  A+ 1652    		LD		L,A
+C0ED26 3E00                A+ 1652    		LD		A,00
+C0ED28 8C                  A+ 1652    		ADC		A,H
+C0ED29 67                  A+ 1652    		LD		H,A
+                           A+ 1652    	;	POP	AF
+                           A+ 1652    		endmac
+C0ED2A F1                  A  1653    	POP	AF
+C0ED2B FE7F                A  1654    			CP		A,'~' +1
+C0ED2D C8                  A  1655    			RET		Z				;no column change if nulls
+                           A  1656    
+C0ED2E 34                  A  1657    			INC		(HL)				;column = column+1
+C0ED2F FE20                A  1658    			CP		A,' '
+C0ED31 D0                  A  1659    			RET		NC				;return if graphic
+                           A  1660    
+                           A  1661    
+                           A  1662    ;	not graphic, reset column position
+                           A  1663    
+C0ED32 35                  A  1664    			DEC		(HL)				;column = column-1
+C0ED33 7E                  A  1665    			LD		A,(HL)
+C0ED34 B7                  A  1666    			OR		A,A
+C0ED35 C8                  A  1667    			RET		Z				;return if at 0
+                           A  1668    
+                           A  1669    
+                           A  1670    ;	not at zero, may be backspace or end of line
+                           A  1671    
+C0ED36 79                  A  1672    			LD		A,C
+C0ED37 FE08                A  1673    			CP		A,'H' -64
+C0ED39 20 02               A  1674    			JR		NZ,NotBackSp
+                           A  1675    
+C0ED3B 35                  A  1676    			DEC		(HL)				;column = column-1
+C0ED3C C9                  A  1677    			RET
+                           A  1678    
+                           A  1679    
+                           A  1680    ;	not a backspace, end of line ?
+                           A  1681    
+C0ED3D FE0A                A  1682    NotBackSp:		CP		A,'J' -64
+C0ED3F C0                  A  1683    			RET		NZ				;return if not
+                           A  1684    
+C0ED40 3600                A  1685    			LD		(HL),0				;end of line, column = 0
+C0ED42 C9                  A  1686    			RET
+                           A  1687    
+                           A  1688    
+                           A  1689    ;	print controls on screen / send character in C with possible preceding up arrow
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  36
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1690    
+C0ED43 79                  A  1691    CtlOut:			LD		A,C
+C0ED44 CD 94 EB            A  1692    			CALL		EchoC & %FFFF			;CY if not graphic (or special case)
+                           A  1693    
+C0ED47 D2 ED EC            A  1694    			JP		NC,TabOut & %FFFF			;skip if graphic, TAB, 'M' -64, 'J' -64, or backspa
+                           A  1695    
+                           A  1696    
+                           A  1697    ;	send the preceding up arrow ^
+                           A  1698    
+C0ED4A F5                  A  1699    			PUSH		AF
+C0ED4B 0E5E                A  1700    			LD		C,'^'
+C0ED4D CD ED EC            A  1701    			CALL		Conout & %FFFF
+                           A  1702    
+C0ED50 F1                  A  1703    			POP		AF
+C0ED51 C640                A  1704    			ADD		'A' -1				;convert it to a printable letter
+C0ED53 4F                  A  1705    			LD		C,A				;drop through and print
+                           A  1706    
+                           A  1707    
+                           A  1708    		if	ExpandTabSupp
+                           A  1709    
+                           A  1710    ;	test for tab character / expand tabs to the console
+                           A  1711    
+                           A  1712    TabOut:			LD		A,C
+                           A  1713    			CP		A,'	'			;tab
+                           A  1714    			JR		NZ,Conout			;direct to Conout if not
+                           A  1715    
+                           A  1716    
+                           A  1717    ;	print 8 spaces for a TAB / TAB encountered, move to the next TAB postion
+                           A  1718    
+                           A  1719    Tab0:			LD		C,' '
+                           A  1720    			CALL		Conout & %FFFF			;another blank
+                           A  1721    
+                           A  1722    			CALL		LdaColumn & %FFFF
+                           A  1723    
+                           A  1724    			AND		A,07				;is column mod 8 = 0 ?, an even column multiple of 8 ?
+                           A  1725    			JR		NZ,Tab0				;back for another if not
+                           A  1726    
+                           A  1727    			RET
+                           A  1728    		endif
+                           A  1729    
+                           A  1730    ;	backup one screen position
+                           A  1731    
+C0ED54 CD 5C ED            A  1732    Backup:			CALL		PctlH & %FFFF
+                           A  1733    
+C0ED57 0E20                A  1734    			LD		C,' '
+C0ED59 CD 60 ED            A  1735    			CALL		ConoutX1 & %FFFF
+                           A  1736    
+                           A  1737    
+                           A  1738    ;	send backspace to console without affecting column count
+                           A  1739    
+C0ED5C 0E08                A  1740    PctlH:			LD		C,'H' -64
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  37
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1741    
+                           A  1742    
+                           A  1743    ;	print on XIOS console
+                           A  1744    
+                           A  1745    	public		ConoutX
+                           A  1746    
+C0ED5E CBB9                A  1747    ConoutX:		RES		7,C				;here is where the high bit is masked
+C0ED60 D5                  A  1748    ConoutX1:		PUSH		DE
+                           A  1749    
+C0ED61 DD560E              A  1750    	LD	D,(IX +PD_List_Console)
+                           A  1751    
+C0ED64 52CD 64 3C C0       A  1752    			CALL.IL		ConsoleOutputADL		;pass it off to the XIOS Conout
+                           A  1753    
+C0ED69 D1                  A  1754    			POP		DE
+C0ED6A C9                  A  1755    			RET
+                           A  1756    
+                           A  1757    
+                           A  1758    ;	print #, 'M' -64, 'J' -64, for ^X, ^U, ^R functions, then move
+                           A  1759    
+C0ED6B 0E23                A  1760    CRlfP:			LD		C,'#'
+C0ED6D CD ED EC            A  1761    			CALL		Conout & %FFFF
+C0ED70 CD 8B ED            A  1762    			CALL		CRlf & %FFFF
+                           A  1763    
+                           A  1764    
+                           A  1765    ;	column = 0, move to StrtCol
+                           A  1766    
+C0ED73 CD EA EE            A  1767    CRlfP0:			CALL		LdaColumn & %FFFF
+                           A  1768    
+C0ED76 21 A9 EF            A  1769    			LD		HL,StrtCol & %FFFF
+                           A  1770    	;		CALL		OfstHL & %FFFF
+C0ED79 F5                  A  1771    	PUSH	AF
+                           A  1772    	OffsetHL
+                           A+ 1772    	;	PUSH	AF
+C0ED7A 7A                  A+ 1772    		LD		A,D
+C0ED7B 85                  A+ 1772    		ADD		A,L
+C0ED7C 6F                  A+ 1772    		LD		L,A
+C0ED7D 3E00                A+ 1772    		LD		A,00
+C0ED7F 8C                  A+ 1772    		ADC		A,H
+C0ED80 67                  A+ 1772    		LD		H,A
+                           A+ 1772    	;	POP	AF
+                           A+ 1772    		endmac
+C0ED81 F1                  A  1773    	POP	AF
+C0ED82 BE                  A  1774    			CP		(HL)
+C0ED83 D0                  A  1775    			RET		NC				;stop when column reaches starting column
+                           A  1776    
+C0ED84 0E20                A  1777    			LD		C,' '
+C0ED86 CD ED EC            A  1778    			CALL		Conout & %FFFF			;print a blank
+                           A  1779    
+C0ED89 18 E8               A  1780    			JR		CRlfP0
+                           A  1781    
+                           A  1782    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  38
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1783    ;	print 'M' -64,'J' -64
+                           A  1784    
+C0ED8B 0E0D                A  1785    CRlf:			LD		C,'M' -64
+C0ED8D CD ED EC            A  1786    			CALL		Conout & %FFFF
+                           A  1787    
+C0ED90 0E0A                A  1788    			LD		C,'J' -64
+C0ED92 C3 ED EC            A  1789    			JP		Conout & %FFFF
+                           A  1790    
+                           A  1791    
+                           A  1792    ;	get process and message
+                           A  1793    
+                           A  1794    	public		GetProcessMsg		;used only by BANKBDOS
+                           A  1795    
+C0ED95 DD2A DB E3          A  1796    GetProcessMsg:		LD		IX,(ReadyListRoot & %FFFF)
+C0ED99 C5                  A  1797    			PUSH		BC
+C0ED9A CD DB EA            A  1798    			CALL		TestCnsAtt & %FFFF
+                           A  1799    
+C0ED9D C1                  A  1800    			POP		BC
+C0ED9E C0                  A  1801    			RET		NZ
+                           A  1802    
+                           A  1803    
+                           A  1804    ;	print message to null / print routine which does not ConBrk, BC = string addr
+                           A  1805    
+C0ED9F 0A                  A  1806    Xprint:			LD		A,(BC)
+C0EDA0 B7                  A  1807    			OR		A,A
+C0EDA1 C8                  A  1808    			RET		Z
+                           A  1809    
+C0EDA2 C5                  A  1810    			PUSH		BC
+C0EDA3 4F                  A  1811    			LD		C,A
+C0EDA4 CD 60 ED            A  1812    			CALL		ConoutX1 & %FFFF
+                           A  1813    
+C0EDA7 C1                  A  1814    			POP		BC
+C0EDA8 03                  A  1815    			INC		BC
+C0EDA9 18 F4               A  1816    			JR		Xprint
+                           A  1817    
+                           A  1818    
+                           A  1819    ;	print message until (BC) = '$'
+                           A  1820    
+C0EDAB 0A                  A  1821    PrintString:		LD		A,(BC)				;get byte
+C0EDAC 40DDBE30            A  1822    			CP.S		A,(IX +PD_String_Delimeter)
+C0EDB0 03                  A  1823    			INC		BC				;else point next: BC stays intact all the way to the app callin
+C0EDB1 C8                  A  1824    			RET		Z				;if so return
+                           A  1825    
+C0EDB2 C5                  A  1826    			PUSH		BC				;and save pointer
+C0EDB3 4F                  A  1827    			LD		C,A				;into C for print
+C0EDB4 CD ED EC            A  1828    			CALL		TabOut & %FFFF			;go print with tab expansion
+                           A  1829    
+C0EDB7 C1                  A  1830    			POP		BC				;recover pointer
+C0EDB8 18 F1               A  1831    			JR		PrintString
+                           A  1832    
+                           A  1833    	
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  39
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1834    ;	re-enter console input buffer routine / entry to read, restores buffer addres
+                           A  1835    
+C0EDBA C1                  A  1836    Pread:			POP		BC
+                           A  1837    
+                           A  1838    
+                           A  1839    ;	get console input buffer / BC = address, maximum length, current length, buff
+                           A  1840    
+C0EDBB C5                  A  1841    Read:			PUSH		BC				;save buffer address for possible ^X or ^H
+C0EDBC CD EA EE            A  1842    			CALL		LdaColumn & %FFFF
+                           A  1843    
+C0EDBF 21 A9 EF            A  1844    			LD		HL,StrtCol & %FFFF
+                           A  1845    	;		CALL		OfstHL & %FFFF
+C0EDC2 F5                  A  1846    		PUSH	AF
+                           A  1847    		OffsetHL
+                           A+ 1847    	;	PUSH	AF
+C0EDC3 7A                  A+ 1847    		LD		A,D
+C0EDC4 85                  A+ 1847    		ADD		A,L
+C0EDC5 6F                  A+ 1847    		LD		L,A
+C0EDC6 3E00                A+ 1847    		LD		A,00
+C0EDC8 8C                  A+ 1847    		ADC		A,H
+C0EDC9 67                  A+ 1847    		LD		H,A
+                           A+ 1847    	;	POP	AF
+                           A+ 1847    		endmac
+C0EDCA F1                  A  1848    		POP	AF
+C0EDCB 77                  A  1849    			LD		(HL),A				;save start for ^X or ^H
+                           A  1850    
+C0EDCC 60                  A  1851    			LD		H,B
+C0EDCD 69                  A  1852    			LD		L,C
+C0EDCE 4E                  A  1853    			LD		C,(HL)
+C0EDCF 23                  A  1854    			INC		HL
+C0EDD0 E5                  A  1855    			PUSH		HL
+C0EDD1 0600                A  1856    			LD		B,00
+                           A  1857    
+                           A  1858    
+                           A  1859    ;	B  = curent buffer length
+                           A  1860    ;	C  = maximum buffer length
+                           A  1861    ;	HL = next to fill -1
+                           A  1862    
+C0EDD3 C5                  A  1863    ReadNx:			PUSH		BC				;read next character, HL, BC active
+C0EDD4 E5                  A  1864    			PUSH		HL				;buffer length, maxchars, HL saved
+                           A  1865    
+C0EDD5 CD 6F EB            A  1866    ReadN0			CALL		Conin & %FFFF
+                           A  1867    
+C0EDD8 E67F                A  1868    			AND		A,7Fh				;next character in A
+C0EDDA E1                  A  1869    			POP		HL
+C0EDDB C1                  A  1870    			POP		BC				;reactivate counters
+C0EDDC FE0D                A  1871    			CP		A,'M' -64
+C0EDDE CA E2 EE            A  1872    			JP		Z,ReadEn & %FFFF		;end of line ?
+                           A  1873    
+C0EDE1 FE0A                A  1874    			CP		A,'J' -64
+C0EDE3 CA E2 EE            A  1875    			JP		Z,ReadEn & %FFFF		;also end of line
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  40
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1876    
+C0EDE6 FE08                A  1877    			CP		A,'H' -64
+C0EDE8 20 17               A  1878    			JR		NZ,NotH				;backspace ?
+                           A  1879    
+                           A  1880    
+                           A  1881    ;	are there any characters to back over?
+                           A  1882    
+C0EDEA 78                  A  1883    BackOver:		LD		A,B				;new entry point for V2.1
+C0EDEB B7                  A  1884    			OR		A,A
+C0EDEC 28 E5               A  1885    			JR		Z,ReadNx
+                           A  1886    
+                           A  1887    
+                           A  1888    ;	chracters remain in buffer, backup one
+                           A  1889    
+C0EDEE 05                  A  1890    			DEC		B				;remove one character
+C0EDEF CD EA EE            A  1891    			CALL		LdaColumn & %FFFF
+                           A  1892    
+C0EDF2 21 A3 EF            A  1893    			LD		HL,CompCol & %FFFF
+                           A  1894    	;		CALL		OfstHL & %FFFF
+C0EDF5 F5                  A  1895    		PUSH	AF
+                           A  1896    		OffsetHL
+                           A+ 1896    	;	PUSH	AF
+C0EDF6 7A                  A+ 1896    		LD		A,D
+C0EDF7 85                  A+ 1896    		ADD		A,L
+C0EDF8 6F                  A+ 1896    		LD		L,A
+C0EDF9 3E00                A+ 1896    		LD		A,00
+C0EDFB 8C                  A+ 1896    		ADC		A,H
+C0EDFC 67                  A+ 1896    		LD		H,A
+                           A+ 1896    	;	POP	AF
+                           A+ 1896    		endmac
+C0EDFD F1                  A  1897    		POP	AF
+C0EDFE 77                  A  1898    			LD		(HL),A				;CompCol > 0 marks repeat as length compute
+C0EDFF 18 78               A  1899    			JR		LineLen				;uses same code as repeat
+                           A  1900    
+                           A  1901    
+                           A  1902    ;	test for rubout character / not a backspace
+                           A  1903    
+C0EE01 FE7F                A  1904    NotH			CP		A,'~' +1
+C0EE03 28 E5               A  1905    			JR		Z,BackOver			;rubout character?
+                           A  1906    
+                           A  1907    
+                           A  1908    ;	test for control P, not end of line, list toggle ?
+                           A  1909    
+C0EE05 FE10                A  1910    NotE:			CP		A,'P' -64
+C0EE07 20 3B               A  1911    			JR		NZ,NotP				;skip if not ^P
+                           A  1912    
+C0EE09 3A 9D EF            A  1913    			LD		A,(KBproc & %FFFF)
+C0EE0C B7                  A  1914    			OR		A,A
+C0EE0D 20 35               A  1915    			JR		NZ,NotP
+                           A  1916    
+                           A  1917    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  41
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1918    ;	list toggle change parity
+                           A  1919    
+C0EE0F E5                  A  1920    			PUSH		HL				;save next to fill -1
+C0EE10 C5                  A  1921    			PUSH		BC
+C0EE11 D5                  A  1922    			PUSH		DE
+C0EE12 21 BB EF            A  1923    			LD		HL,ListCP & %FFFF
+                           A  1924    	;		CALL		OfstHL & %FFFF			;HL = list ^P flag
+                           A  1925    	OffsetHL
+                           A+ 1925    	;	PUSH	AF
+C0EE15 7A                  A+ 1925    		LD		A,D
+C0EE16 85                  A+ 1925    		ADD		A,L
+C0EE17 6F                  A+ 1925    		LD		L,A
+C0EE18 3E00                A+ 1925    		LD		A,00
+C0EE1A 8C                  A+ 1925    		ADC		A,H
+C0EE1B 67                  A+ 1925    		LD		H,A
+                           A+ 1925    	;	POP	AF
+                           A+ 1925    		endmac
+C0EE1C 3E01                A  1926    			LD		A,01
+C0EE1E AE                  A  1927    			XOR		A,(HL)
+C0EE1F 77                  A  1928    			LD		(HL),A				;listCP = ListCP
+C0EE20 E5                  A  1929    			PUSH		HL				;save address of ListCP
+C0EE21 20 0C               A  1930    			JR		NZ,PrntrOn			;if printer to be turned on
+                           A  1931    
+C0EE23 3600                A  1932    PrntrOff:		LD		(HL),00				;zero ListCP (console)
+C0EE25 0E9F                A  1933    			LD		C,159				;Detach List Device
+C0EE27 52CD 43 10 C0       A  1934    			CALL.IL		Xdos.ADL			;give back MXList
+                           A  1935    
+C0EE2C E1                  A  1936    			POP		HL
+C0EE2D 18 10               A  1937    			JR		CtlPxit
+                           A  1938    
+                           A  1939    
+                           A  1940    ;	test printer available
+                           A  1941    
+C0EE2F CD CB EA            A  1942    PrntrOn:		CALL		TestLstAtt & %FFFF
+                           A  1943    
+C0EE32 E1                  A  1944    			POP		HL
+C0EE33 28 0A               A  1945    			JR		Z,CtlPxit
+                           A  1946    
+                           A  1947    
+                           A  1948    ;	printer is busy, cannot do ^P
+                           A  1949    
+C0EE35 3600                A  1950    			LD		(HL),00
+C0EE37 01 54 EF            A  1951    			LD		BC,PbsyMsg & %FFFF
+C0EE3A D1                  A  1952    			POP		DE
+C0EE3B D5                  A  1953    			PUSH		DE
+C0EE3C CD 9F ED            A  1954    			CALL		Xprint & %FFFF
+                           A  1955    
+                           A  1956    ;			JR		PrntrOnQuiet
+                           A  1957    
+C0EE3F                     A  1958    CtlPxit:
+                           A  1959    ;			LD		C,'G' -64
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  42
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1960    ;			CALL		ConoutX1			;Xios Conout
+                           A  1961    
+                           A  1962    
+C0EE3F D1                  A  1963    PrntrOnQuiet:		POP		DE
+C0EE40 C1                  A  1964    			POP		BC
+C0EE41 E1                  A  1965    			POP		HL
+C0EE42 18 8F               A  1966    			JR		ReadNx				;for another character
+                           A  1967    
+                           A  1968    
+                           A  1969    ;	test for ^X 	/ not a ^P, line delete ?
+                           A  1970    
+C0EE44 FE18                A  1971    NotP:			CP		A,'X' -64
+C0EE46 20 22               A  1972    			JR		NZ,NotX
+                           A  1973    
+C0EE48 E1                  A  1974    			POP		HL				;discard start position, loop while column > StrtCol
+                           A  1975    
+C0EE49 21 A9 EF            A  1976    BackX			LD		HL,StrtCol & %FFFF
+                           A  1977    	;		CALL		OfstHL & %FFFF
+                           A  1978    	OffsetHL
+                           A+ 1978    	;	PUSH	AF
+C0EE4C 7A                  A+ 1978    		LD		A,D
+C0EE4D 85                  A+ 1978    		ADD		A,L
+C0EE4E 6F                  A+ 1978    		LD		L,A
+C0EE4F 3E00                A+ 1978    		LD		A,00
+C0EE51 8C                  A+ 1978    		ADC		A,H
+C0EE52 67                  A+ 1978    		LD		H,A
+                           A+ 1978    	;	POP	AF
+                           A+ 1978    		endmac
+C0EE53 7E                  A  1979    			LD		A,(HL)
+C0EE54 21 AF EF            A  1980    			LD		HL,Column & %FFFF
+                           A  1981    	;		CALL		OfstHL & %FFFF
+C0EE57 F5                  A  1982    		PUSH	AF
+                           A  1983    		OffsetHL
+                           A+ 1983    	;	PUSH	AF
+C0EE58 7A                  A+ 1983    		LD		A,D
+C0EE59 85                  A+ 1983    		ADD		A,L
+C0EE5A 6F                  A+ 1983    		LD		L,A
+C0EE5B 3E00                A+ 1983    		LD		A,00
+C0EE5D 8C                  A+ 1983    		ADC		A,H
+C0EE5E 67                  A+ 1983    		LD		H,A
+                           A+ 1983    	;	POP	AF
+                           A+ 1983    		endmac
+C0EE5F F1                  A  1984    		POP	AF
+C0EE60 BE                  A  1985    			CP		(HL)
+C0EE61 D2 BA ED            A  1986    			JP		NC,Pread & %FFFF			;start again
+                           A  1987    
+C0EE64 35                  A  1988    			DEC		(HL)				;column = column-1
+C0EE65 CD 54 ED            A  1989    			CALL		Backup & %FFFF			;just one position
+                           A  1990    
+C0EE68 18 DF               A  1991    			JR		BackX
+                           A  1992    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  43
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  1993    
+                           A  1994    ;	test for ^U	/ not a ^X, ^U ?
+                           A  1995    
+C0EE6A FE15                A  1996    NotX:			CP		A,'U' -64
+C0EE6C 20 07               A  1997    			JR		NZ,NotU
+                           A  1998    
+C0EE6E CD 6B ED            A  1999    			CALL		CRlfP & %FFFF			;physical EOL
+                           A  2000    
+C0EE71 E1                  A  2001    			POP		HL				;discard starting position
+C0EE72 C3 BA ED            A  2002    			JP		Pread & %FFFF			;to start all over
+                           A  2003    
+                           A  2004    
+                           A  2005    ;	test for ^R	/ not a line delete, repeat line?
+                           A  2006    
+C0EE75 FE12                A  2007    NotU:			CP		A,'R' -64
+C0EE77 20 59               A  2008    			JR		NZ,NotR
+                           A  2009    
+                           A  2010    
+                           A  2011    ;	repeat line , or compute line length if CompCol > 0
+                           A  2012    
+C0EE79 C5                  A  2013    LineLen:		PUSH		BC
+C0EE7A CD 6B ED            A  2014    			CALL		CRlfP & %FFFF			;save line length
+                           A  2015    
+C0EE7D C1                  A  2016    			POP		BC
+C0EE7E E1                  A  2017    			POP		HL
+C0EE7F E5                  A  2018    			PUSH		HL
+C0EE80 C5                  A  2019    			PUSH		BC				;current buffer, max chars, HL = beginning buffer
+                           A  2020    
+C0EE81 78                  A  2021    Rep0:			LD		A,B
+C0EE82 B7                  A  2022    			OR		A
+C0EE83 28 0C               A  2023    			JR		Z,Rep1				;count length to 0
+                           A  2024    
+C0EE85 23                  A  2025    			INC		HL
+C0EE86 4E                  A  2026    			LD		C,(HL)				;next to print
+C0EE87 05                  A  2027    			DEC		B
+C0EE88 C5                  A  2028    			PUSH		BC
+C0EE89 E5                  A  2029    			PUSH		HL				;count length down
+C0EE8A CD 43 ED            A  2030    			CALL		CtlOut & %FFFF			;character echoed
+                           A  2031    
+C0EE8D E1                  A  2032    			POP		HL
+C0EE8E C1                  A  2033    			POP		BC
+C0EE8F 18 F0               A  2034    			JR		Rep0				;recall the remaining count and go for the next character
+                           A  2035    
+                           A  2036    
+                           A  2037    ;	check for editing done	/ end of repeat, recall lengths, original BC still rem
+                           A  2038    
+C0EE91 E5                  A  2039    Rep1:			PUSH		HL				;save to next fill
+C0EE92 21 A3 EF            A  2040    			LD		HL,CompCol & %FFFF
+                           A  2041    	;		CALL		OfstHL & %FFFF
+C0EE95 F5                  A  2042    		PUSH	AF
+                           A  2043    		OffsetHL
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  44
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A+ 2043    	;	PUSH	AF
+C0EE96 7A                  A+ 2043    		LD		A,D
+C0EE97 85                  A+ 2043    		ADD		A,L
+C0EE98 6F                  A+ 2043    		LD		L,A
+C0EE99 3E00                A+ 2043    		LD		A,00
+C0EE9B 8C                  A+ 2043    		ADC		A,H
+C0EE9C 67                  A+ 2043    		LD		H,A
+                           A+ 2043    	;	POP	AF
+                           A+ 2043    		endmac
+C0EE9D F1                  A  2044    		POP	AF
+C0EE9E 7E                  A  2045    			LD		A,(HL)
+C0EE9F B7                  A  2046    			OR		A,A				;>0 if computing length
+C0EEA0 CA D5 ED            A  2047    			JP		Z,ReadN0 & %FFFF		;for another character if so
+                           A  2048    
+                           A  2049    
+                           A  2050    ;	column position computed for ^H
+                           A  2051    
+C0EEA3 21 AF EF            A  2052    			LD		HL,Column & %FFFF
+                           A  2053    	;		CALL		OfstHL & %FFFF
+C0EEA6 F5                  A  2054    		PUSH	AF
+                           A  2055    		OffsetHL
+                           A+ 2055    	;	PUSH	AF
+C0EEA7 7A                  A+ 2055    		LD		A,D
+C0EEA8 85                  A+ 2055    		ADD		A,L
+C0EEA9 6F                  A+ 2055    		LD		L,A
+C0EEAA 3E00                A+ 2055    		LD		A,00
+C0EEAC 8C                  A+ 2055    		ADC		A,H
+C0EEAD 67                  A+ 2055    		LD		H,A
+                           A+ 2055    	;	POP	AF
+                           A+ 2055    		endmac
+C0EEAE F1                  A  2056    		POP	AF
+C0EEAF 96                  A  2057    			SUB		A,(HL)				;diff > 0
+C0EEB0 21 A3 EF            A  2058    			LD		HL,CompCol & %FFFF
+                           A  2059    	;		CALL		OfstHL & %FFFF
+C0EEB3 F5                  A  2060    		PUSH	AF
+                           A  2061    		OffsetHL
+                           A+ 2061    	;	PUSH	AF
+C0EEB4 7A                  A+ 2061    		LD		A,D
+C0EEB5 85                  A+ 2061    		ADD		A,L
+C0EEB6 6F                  A+ 2061    		LD		L,A
+C0EEB7 3E00                A+ 2061    		LD		A,00
+C0EEB9 8C                  A+ 2061    		ADC		A,H
+C0EEBA 67                  A+ 2061    		LD		H,A
+                           A+ 2061    	;	POP	AF
+                           A+ 2061    		endmac
+C0EEBB F1                  A  2062    		POP	AF
+C0EEBC 77                  A  2063    			LD		(HL),A				;count down below
+                           A  2064    	
+                           A  2065    
+                           A  2066    ;	move back CompCol -Column spaces
+                           A  2067    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  45
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0EEBD CD 54 ED            A  2068    BackSp:			CALL		Backup & %FFFF			;move back one more space
+                           A  2069    
+C0EEC0 21 A3 EF            A  2070    			LD		HL,CompCol & %FFFF
+                           A  2071    	;		CALL		OfstHL & %FFFF
+C0EEC3 F5                  A  2072    		PUSH	AF
+                           A  2073    		OffsetHL
+                           A+ 2073    	;	PUSH	AF
+C0EEC4 7A                  A+ 2073    		LD		A,D
+C0EEC5 85                  A+ 2073    		ADD		A,L
+C0EEC6 6F                  A+ 2073    		LD		L,A
+C0EEC7 3E00                A+ 2073    		LD		A,00
+C0EEC9 8C                  A+ 2073    		ADC		A,H
+C0EECA 67                  A+ 2073    		LD		H,A
+                           A+ 2073    	;	POP	AF
+                           A+ 2073    		endmac
+C0EECB F1                  A  2074    		POP	AF
+C0EECC 35                  A  2075    			DEC		(HL)
+C0EECD 20 EE               A  2076    			JR		NZ,BackSp
+                           A  2077    
+C0EECF C3 D5 ED            A  2078    			JP		ReadN0 & %FFFF			;for next character
+                           A  2079    
+                           A  2080    
+                           A  2081    ;	update input buffer	/ not a ^R, place into buffer
+                           A  2082    
+C0EED2 23                  A  2083    NotR:			INC		HL
+C0EED3 77                  A  2084    			LD		(HL),A				;character moved to memory
+C0EED4 04                  A  2085    			INC		B				;decrement buffer length
+                           A  2086    
+                           A  2087    
+                           A  2088    ;	look for random control character
+                           A  2089    
+C0EED5 C5                  A  2090    RdEch1:			PUSH		BC
+C0EED6 E5                  A  2091    			PUSH		HL				;active values saved
+C0EED7 4F                  A  2092    			LD		C,A
+C0EED8 CD 43 ED            A  2093    			CALL		CtlOut & %FFFF			;could even be ^C
+                           A  2094    
+C0EEDB E1                  A  2095    			POP		HL
+C0EEDC C1                  A  2096    			POP		BC
+C0EEDD 78                  A  2097    			LD		A,B				;move the length to A
+C0EEDE B9                  A  2098    			CP		A,C
+C0EEDF DA D3 ED            A  2099    			JP		C,ReadNx & %FFFF		;go for another if not
+                           A  2100    
+                           A  2101    
+                           A  2102    ;	set end of line		/ end of read operation, store buffer length
+                           A  2103    
+C0EEE2 E1                  A  2104    ReadEn:			POP		HL
+C0EEE3 70                  A  2105    			LD		(HL),B				;current length
+C0EEE4 E1                  A  2106    			POP		HL				;discard buffer address
+C0EEE5 0E0D                A  2107    			LD		C,'M' -64
+C0EEE7 C3 ED EC            A  2108    			JP		Conout & %FFFF			;return the cursor to the beginning of the line
+                           A  2109    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  46
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+                           A  2110    
+                           A  2111    ;	get I/O index table 2
+                           A  2112    
+C0EEEA 21 AF EF            A  2113    LdaColumn:		LD		HL,Column & %FFFF
+                           A  2114    	;		CALL		OfstHL & %FFFF
+C0EEED F5                  A  2115    		PUSH	AF
+                           A  2116    		OffsetHL
+                           A+ 2116    	;	PUSH	AF
+C0EEEE 7A                  A+ 2116    		LD		A,D
+C0EEEF 85                  A+ 2116    		ADD		A,L
+C0EEF0 6F                  A+ 2116    		LD		L,A
+C0EEF1 3E00                A+ 2116    		LD		A,00
+C0EEF3 8C                  A+ 2116    		ADC		A,H
+C0EEF4 67                  A+ 2116    		LD		H,A
+                           A+ 2116    	;	POP	AF
+                           A+ 2116    		endmac
+C0EEF5 F1                  A  2117    		POP	AF
+C0EEF6 7E                  A  2118    			LD		A,(HL)
+C0EEF7 C9                  A  2119    			RET
+                           A  2120    
+                           A  2121    
+                           A  2122    
+                           A  2123    ;	debugger breakpoint entry 
+                           A  2124    
+       00000030            A  2125    BrkVctr			equ		48				;System Data Page Offset
+                           A  2126    
+                           A  2127    	public		BrkPt
+                           A  2128    
+C0EEF8 F3                  A  2129    BrkPt:			DI
+C0EEF9 E5                  A  2130    			PUSH		HL
+C0EEFA F5                  A  2131    			PUSH		AF
+C0EEFB DD2A DB E3          A  2132    			LD		IX,(ReadyListRoot & %FFFF)	;get process memory table index
+C0EEFF DD7E0F              A  2133    			LD		A,(IX +PD_MemSeg)
+C0EF02 87                  A  2134    			ADD		A,A
+C0EF03 C630                A  2135    			ADD		A,BrkVctr			;break point vector table idx
+C0EF05 6F                  A  2136    			LD		L,A				;set L to correct vector, HL = breakpoint handler address
+C0EF06 26FF                A  2137    			LD		H,high SystemDataPage
+                           A  2138    
+                           A  2139    ;			LD		A,(HL)
+                           A  2140    
+                           A  2141    ;			INC		HL
+                           A  2142    ;			LD		H,(HL)
+                           A  2143    ;			LD		L,A
+                           A  2144    
+                           A  2145    ;			PUSH		HL
+                           A  2146    ;			POP		IX
+                           A  2147    
+C0EF08 ED37                A  2148    			LD		IX,(HL)
+                           A  2149    
+C0EF0A F1                  A  2150    			POP		AF
+C0EF0B E1                  A  2151    			POP		HL
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  47
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0EF0C DDE9                A  2152    			JP		(IX)
+                           A  2153    
+                           A  2154    ;PrioritySave:		ds	1
+                           A  2155    
+                           A  2156    ;		disk and list data structures
+                           A  2157    
+                           A  2158    ;	disk mutual exclusion circular queue control block
+                           A  2159    
+C0EF0E 0000                A  2160    DiskCqcb:		dw		0000				;link
+C0EF10 4D584469 736B2020   A  2161    			db		'MXDisk  '			;name
+C0EF18 0000                A  2162    			dw		0000				;message length
+C0EF1A 0100                A  2163    			dw		0001				;number of messages
+C0EF1C 0000                A  2164    			dw		0000				;dq process head
+C0EF1E 0000                A  2165    			dw		0000				;nq process head
+C0EF20 0000                A  2166    			dw		0000				;message in
+C0EF22 0000                A  2167    			dw		0000				;message out
+C0EF24 0000                A  2168    			dw		0000				;message count
+C0EF26 0000                A  2169    			dw		0000				;owner process descriptor address
+C0EF28 0EEF                A  2170    MXDisk:			dw		DiskCqcb			;name
+                           A  2171    
+                           A  2172    
+                           A  2173    ;	list mutual exclusion circular queue control block
+                           A  2174    
+C0EF2A 0000                A  2175    ListCqcb:		dw		0000				;link
+C0EF2C 4D584C69 73742020   A  2176    			db		'MXList  '			;name
+C0EF34 0000                A  2177    			dw		0000				;message length
+C0EF36 FFFF                A  2178    ListNmsgs:		dw		0FFFFh				;number of messages
+C0EF38 0000                A  2179    			dw		0000				;dq process head
+C0EF3A 0000                A  2180    			dw		0000				;nq process head
+C0EF3C 0000                A  2181    			dw		0000				;message in
+C0EF3E 0000                A  2182    			dw		0000				;message out
+C0EF40 FFFF                A  2183    ListMsgCnt:		dw		0FFFFh				;message count
+C0EF42 26EF                A  2184    			dw		ListCqcb -4			;owner process descriptor address
+                           A  2185    
+                           A  2186    
+                           A  2187    ;	vectors for record I/O functions
+                           A  2188    
+                           A  2189    	public		UserMemSeg,CommonDma,ListCP
+                           A  2190    
+C0EF44 14152122 28         A  2191    MultFxs:		db		20,21,33,34,40			;read seq, write seq, read rand, write rand, write 
+                           A  2192    
+C0EF49 00                  A  2193    ShellCnt:		db		00
+C0EF4A 00                  A  2194    FX:			db		00
+C0EF4B 000000              A  2195    ShellRR:		db		00,00,00
+C0EF4E 000000              A  2196    HoldDma:		dw24		0000
+C0EF51 000000              A  2197    ShellDma:		dw24		0000
+                           A  2198    
+C0EF54 0D0A5072 696E7465   A  2199    PbsyMsg:		db		'M' -64,'J' -64,'Printer Busy','M' -64,'J' -64,00,'$'
+C0EF5C 72204275 73790D0A 
+C0EF64 0024 
+C0EF66 0D0A4162 6F727420   A  2200    AbtMsg1:		db		'M' -64,'J' -64,'Abort ',00,'$'
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:24     page:  48
+
+                                              MP/M II	Resident Portion of Banked Bdos
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\resbdos.asm
+C0EF6E 0024 
+C0EF70 2028592F 4E29203F   A  2201    AbtMsg2:		db		' (Y/N) ?',00,'$'
+C0EF78 0024 
+C0EF7A 0D0A4174 74616368   A  2202    AtchMsg:		db		'M' -64,'J' -64,'Attach:  ',00,'$'
+C0EF82 3A202000 24 
+C0EF87 0D0A5465 726D696E   A  2203    SubMsg:			db		'M' -64,'J' -64,'Terminate Submit ?',00,'$'
+C0EF8F 61746520 5375626D 
+C0EF97 6974203F 0024 
+                           A  2204    
+C0EF9D 00                  A  2205    KBproc:			db		00				;KB process resident flag
+C0EF9E                     A  2206    DmaBufA:		ds		2				;DMA buffer address (current active one)
+C0EFA0                     A  2207    UserMemSeg:		ds		1				;saved user memory segment index
+C0EFA1                     A  2208    Aret:			ds		2				;address value to return
+                           A  2209    
+C0EFA3 00 00 00 00 00 00   A  2210    CompCol:		blkb		NumOfConsoles,00		;true if computing column position
+C0EFA9 00 00 00 00 00 00   A  2211    StrtCol:		blkb		NumOfConsoles,00		;starting column position after read
+C0EFAF 00 00 00 00 00 00   A  2212    Column:			blkb		NumOfConsoles,00		;column position
+C0EFB5 00 00 00 00 00 00   A  2213    KbChar:			blkb		NumOfConsoles,00		;initial character = 00
+C0EFBB 00 00 00 00 00 00   A  2214    ListCP:			blkb		NumOfConsoles,00		;^P toggle
+                           A  2215    
+C0EFC1                     A  2216    EntSP:			ds		2
+C0EFC3 00 00 00 00 00 00   A  2217    CommonDma:		blkb		20,00				;16,00 Common Bank storage for working FCB
+C0EFC9 00 00 00 00 00 00 
+C0EFCF 00 00 00 00 00 00 
+C0EFD5 00 00 
+                           A  2218    
+C0EFD7                     A  2219    CommonFcb:		ds		36				;must appear no closer 16b from CommonDma
+                           A  2220    
+C0EFFB                     A  2221    			ds		128
+C0F07B                     A  2222    BnkBdosStack:
+
+
+Errors: 0
+Warnings: 0
+Lines Assembled: 3060

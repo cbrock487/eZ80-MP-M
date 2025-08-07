@@ -1,0 +1,41 @@
+[WorkState_v1_2]
+ptn_Child1=Frames
+
+[WorkState_v1_2.Frames]
+ptn_Child1=ChildFrames
+
+[WorkState_v1_2.Frames.ChildFrames]
+ptn_Child1=Document-0
+
+[WorkState_v1_2.Frames.ChildFrames.Document-0]
+ptn_Child1=ViewFrame-0
+
+[WorkState_v1_2.Frames.ChildFrames.Document-0.ViewFrame-0]
+DocPathName=.\ROMbase.asm
+DocTemplateIndex=0
+DocumentString=IDE.Document
+IsActiveChildFrame=False
+IsFrameVisible=True
+WindowPlacement=MCAAAAAAAAAAAAAABAAAAAAAPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPPOGAAAAAABJAAAAAAMJEAAAAADNCAAAAA
+
+[bookmarks]
+C:\Documents and Settings\Chris\Application Data\Zilog\eZ80Acclaim!\ptn_Child26=0
+C:\Documents and Settings\Chris\Application Data\Zilog\eZ80Acclaim!\ptn_Child27=0
+C:\Documents and Settings\Chris\Application Data\Zilog\eZ80Acclaim!\ptn_Child28=0
+C:\Documents and Settings\Chris\Application Data\Zilog\eZ80Acclaim!\ptn_Child29=0
+C:\Documents and Settings\Chris\Application Data\Zilog\eZ80Acclaim!\ptn_Child3=0
+C:\Documents and Settings\Chris\Application Data\Zilog\eZ80Acclaim!\ptn_Child30=0
+C:\Documents and Settings\Chris\Application Data\Zilog\eZ80Acclaim!\ptn_Child31=0
+C:\Documents and Settings\Chris\Application Data\Zilog\eZ80Acclaim!\ptn_Child32=0
+C:\Documents and Settings\Chris\Application Data\Zilog\eZ80Acclaim!\ptn_Child4=0
+C:\Documents and Settings\Chris\Application Data\Zilog\eZ80Acclaim!\ptn_Child5=0
+C:\Documents and Settings\Chris\Application Data\Zilog\eZ80Acclaim!\ptn_Child6=0
+C:\Documents and Settings\Chris\Application Data\Zilog\eZ80Acclaim!\ptn_Child7=0
+C:\Documents and Settings\Chris\Application Data\Zilog\eZ80Acclaim!\ptn_Child8=0
+C:\Documents and Settings\Chris\Application Data\Zilog\eZ80Acclaim!\ptn_Child9=0
+..\MPM-eZ80\resbdos.asm=1058
+..\MPM-eZ80\tmp.asm=572
+..\MPM-eZ80\xcio.asm=563
+..\MPM-eZ80\xdos.asm=2536,2584,2783,2959,3382
+C:\Zilog Devlopment\ZTP\ZTP2.4.1_Lib\ZTP\SamplePrograms_Dec2024\MPM-eZ80\n.asm=232,1624,2022,3761
+C:\Zilog Devlopment\ZTP\ZTP2.4.1_Lib\ZTP\SamplePrograms_Dec2024\MPM-eZ80\xios.asm=356

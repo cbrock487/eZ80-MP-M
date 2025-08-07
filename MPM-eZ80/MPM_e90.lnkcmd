@@ -1,0 +1,45 @@
+sort address ascending
+
+locate .RESET at 000000
+order .RESET
+
+locate main_app at $C00000
+sequence main_app,UartSys,BnkBdosSys,BnkXdosSys,XdosSys,ResbdosSys,TmpSys,XiosSys,XdcSys,XdbSys,XcioSys
+
+locate  XiosCom at $C0C000
+locate  XcioCom at top of XiosCom +1
+locate  XdbCom at top of  XcioCom +1
+locate  XdcCom at top of  XdbCom +1
+locate  XdosCom at top of  XdcCom +1
+locate  ResbdosCom at top of  XdosCom +1
+locate  Tmpcom at top of  ResbdosCom +1
+
+sequence  XcioCom,XdbCom,XdcCom,XdosCom,ResbdosCom,TmpCom
+
+locate  MPM_SystemDataPage at $C0FF00
+
+copy  MAIN_APP ROM
+copy  UartSys ROM
+copy  BnkBdosSys ROM
+copy  BnkXdosSys ROM
+copy  XdosSys ROM
+copy  ResbdosSys ROM
+
+copy TmpSys ROM
+copy  XiosSys ROM
+copy  XdcSys ROM
+copy  XdbSys ROM
+copy  XcioSys ROM
+
+copy  XcioCom ROM
+copy  XdbCom ROM
+copy  XdcCom ROM
+copy  XdosCom ROM
+copy  ResbdosCom ROM
+copy  TmpCom ROM
+
+copy  MPM_SystemDataPage ROM
+
+define stack = highaddr of RAM+1
+define  RAMdestination = base of RAM
+define  ROMcopyBase = top of .RESET +1

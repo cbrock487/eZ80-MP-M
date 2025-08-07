@@ -1,0 +1,1716 @@
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   1
+
+
+PC     Object              I  Line    Source 
+                           A     1    		title	XmodemRCV
+                           A     2    
+                           A     3    ;*	*	*	*	*	*	*	*	*	*	*
+                           A     4    ; XR - Xmodem Receive for Z80 CP/M 2.2 using CON:
+                           A     5    ; Copyright 2017 Mats Engstrom, SmallRoomLabs
+                           A     6    ;
+                           A     7    ; Licensed under the MIT license
+                           A     8    ;
+                           A     9    ;	adapted 6 Dec 2024 by Chris Brock as an MP/M II process to enable initial
+                           A    10    ;	application downloads
+                           A    11    ;
+                           A    12    ;
+                           A    13    ;
+                           A    14    ;*	*	*	*	*	*	*	*	*	*	*
+                           A    15    
+                           B     0    	include		"OSequates.inc"
+                           C     0    	include		ez80f91.inc				;this has the eZ80 register equates
+                           C     1    ;************************************************************************
+                           C     2    ;*    eZ80F91.inc
+                           C     3    ;*
+                           C     4    ;*		eZ80F91 Registers
+                           C     5    ;*
+                           C     6    ;************************************************************************
+                           C     7    ;*
+                           C     8    ;* Start EZ80F91.inc 
+                           C     9    ;*
+                           C    10    
+                           C    11    ;*  PRODUCT_ID
+                           C    12    
+                           C    13    		CPU = EZ80F91
+                           C    14    
+       00000000            C    15    ZDI_ID_L:	.equ	%00
+       00000001            C    16    ZDI_ID_H:	.equ	%01
+       00000002            C    17    ZDI_ID_REV:	.equ	%02
+                           C    18    
+                           C    19    ;*  INTERRUPT 
+                           C    20    
+       00000010            C    21    INT_P0:	.equ	%10
+       00000011            C    22    INT_P1:	.equ	%11
+       00000012            C    23    INT_P2:	.equ	%12
+       00000013            C    24    INT_P3:	.equ	%13
+       00000014            C    25    INT_P4:	.equ	%14
+       00000015            C    26    INT_P5:	.equ	%15
+                           C    27    
+                           C    28    ;*  EMACC 
+                           C    29    
+       00000020            C    30    EMAC_TEST:	.equ	%20
+       00000021            C    31    EMAC_CFG1:	.equ	%21
+       00000022            C    32    EMAC_CFG2:	.equ	%22
+       00000023            C    33    EMAC_CFG3:	.equ	%23
+       00000024            C    34    EMAC_CFG4:	.equ	%24
+       00000025            C    35    EMAC_STAD_0:	.equ	%25
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   2
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZiLOG\ZDSII_eZ80Acclaim!_5.3.5\include\zilog\ez80f91.inc
+       00000026            C    36    EMAC_STAD_1:	.equ	%26
+       00000027            C    37    EMAC_STAD_2:	.equ	%27
+       00000028            C    38    EMAC_STAD_3:	.equ	%28
+       00000029            C    39    EMAC_STAD_4:	.equ	%29
+       0000002A            C    40    EMAC_STAD_5:	.equ	%2A
+       0000002B            C    41    EMAC_TPTV_L:	.equ	%2B
+       0000002C            C    42    EMAC_TPTV_H:	.equ	%2C
+       0000002D            C    43    EMAC_IPGT:	.equ	%2D
+       0000002E            C    44    EMAC_IPGR1:	.equ	%2E
+       0000002F            C    45    EMAC_IPGR2:	.equ	%2F
+       00000030            C    46    EMAC_MAXF_L:	.equ	%30
+       00000031            C    47    EMAC_MAXF_H:	.equ	%31
+       00000032            C    48    EMAC_AFR:	.equ	%32
+       00000033            C    49    EMAC_HTBL_0:	.equ	%33
+       00000034            C    50    EMAC_HTBL_1:	.equ	%34
+       00000035            C    51    EMAC_HTBL_2:	.equ	%35
+       00000036            C    52    EMAC_HTBL_3:	.equ	%36
+       00000037            C    53    EMAC_HTBL_4:	.equ	%37
+       00000038            C    54    EMAC_HTBL_5:	.equ	%38
+       00000039            C    55    EMAC_HTBL_6:	.equ	%39
+       0000003A            C    56    EMAC_HTBL_7:	.equ	%3A
+       0000003B            C    57    EMAC_MIIMGT:	.equ	%3B
+       0000003C            C    58    EMAC_CTLD_L:	.equ	%3C
+       0000003D            C    59    EMAC_CTLD_H:	.equ	%3D
+       0000003E            C    60    EMAC_RGAD:	.equ	%3E
+       0000003F            C    61    EMAC_FIAD:	.equ	%3F
+       00000040            C    62    EMAC_PTMR:	.equ	%40
+       00000041            C    63    EMAC_RST:	.equ	%41
+       00000042            C    64    EMAC_TLBP_L:	.equ	%42
+       00000043            C    65    EMAC_TLBP_H:	.equ	%43
+       00000044            C    66    EMAC_BP_L:	.equ	%44
+       00000045            C    67    EMAC_BP_H:	.equ	%45
+       00000046            C    68    EMAC_BP_U:	.equ	%46
+       00000047            C    69    EMAC_RHBP_L:	.equ	%47
+       00000048            C    70    EMAC_RHBP_H:	.equ	%48
+       00000049            C    71    EMAC_RRP_L:	.equ	%49
+       0000004A            C    72    EMAC_RRP_H:	.equ	%4A
+       0000004B            C    73    EMAC_BUFSZ:	.equ	%4B
+       0000004C            C    74    EMAC_IEN:	.equ	%4C
+       0000004D            C    75    EMAC_ISTAT:	.equ	%4D
+       0000004E            C    76    EMAC_PRSD_L:	.equ	%4E
+       0000004F            C    77    EMAC_PRSD_H:	.equ	%4F
+       00000050            C    78    EMAC_MIISTAT:	.equ	%50
+       00000051            C    79    EMAC_RWP_L:	.equ	%51
+       00000052            C    80    EMAC_RWP_H:	.equ	%52
+       00000053            C    81    EMAC_TRP_L:	.equ	%53
+       00000054            C    82    EMAC_TRP_H:	.equ	%54
+       00000055            C    83    EMAC_BLKSLFT_L:	.equ	%55
+       00000056            C    84    EMAC_BLKSLFT_H:	.equ	%56
+       00000057            C    85    EMAC_FDATA_L:	.equ	%57
+       00000058            C    86    EMAC_FDATA_H:	.equ	%58
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   3
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZiLOG\ZDSII_eZ80Acclaim!_5.3.5\include\zilog\ez80f91.inc
+       00000059            C    87    EMAC_FFLAGS:	.equ	%59
+       00000059            C    88    EMAC_FLAGS:	.equ	%59
+                           C    89    
+                           C    90    ;*  PLL 
+                           C    91    
+       0000005C            C    92    PLL_DIV_L:	.equ	%5C
+       0000005D            C    93    PLL_DIV_H:	.equ	%5D
+       0000005E            C    94    PLL_CTL0:	.equ	%5E
+       0000005F            C    95    PLL_CTL1:	.equ	%5F
+                           C    96    
+                           C    97    ;*  TIMER 
+                           C    98    
+       00000060            C    99    TMR0_CTL:	.equ	%60
+       00000061            C   100    TMR0_IER:	.equ	%61
+       00000062            C   101    TMR0_IIR:	.equ	%62
+       00000063            C   102    TMR0_DR_L:	.equ	%63
+       00000063            C   103    TMR0_RR_L:	.equ	%63
+       00000064            C   104    TMR0_DR_H:	.equ	%64
+       00000064            C   105    TMR0_RR_H:	.equ	%64
+       00000065            C   106    TMR1_CTL:	.equ	%65
+       00000066            C   107    TMR1_IER:	.equ	%66
+       00000067            C   108    TMR1_IIR:	.equ	%67
+       00000068            C   109    TMR1_DR_L:	.equ	%68
+       00000068            C   110    TMR1_RR_L:	.equ	%68
+       00000069            C   111    TMR1_DR_H:	.equ	%69
+       00000069            C   112    TMR1_RR_H:	.equ	%69
+       0000006A            C   113    TMR1_CAP_CTL:	.equ	%6A
+       0000006B            C   114    TMR1_CAPA_L:	.equ	%6B
+       0000006C            C   115    TMR1_CAPA_H:	.equ	%6C
+       0000006D            C   116    TMR1_CAPB_L:	.equ	%6D
+       0000006E            C   117    TMR1_CAPB_H:	.equ	%6E
+       0000006F            C   118    TMR2_CTL:	.equ	%6F
+       00000070            C   119    TMR2_IER:	.equ	%70
+       00000071            C   120    TMR2_IIR:	.equ	%71
+       00000072            C   121    TMR2_DR_L:	.equ	%72
+       00000072            C   122    TMR2_RR_L:	.equ	%72
+       00000073            C   123    TMR2_DR_H:	.equ	%73
+       00000073            C   124    TMR2_RR_H:	.equ	%73
+       00000074            C   125    TMR3_CTL:	.equ	%74
+       00000075            C   126    TMR3_IER:	.equ	%75
+       00000076            C   127    TMR3_IIR:	.equ	%76
+       00000077            C   128    TMR3_DR_L:	.equ	%77
+       00000077            C   129    TMR3_RR_L:	.equ	%77
+       00000078            C   130    TMR3_DR_H:	.equ	%78
+       00000078            C   131    TMR3_RR_H:	.equ	%78
+       0000007B            C   132    TMR3_CAP_CTL:	.equ	%7B
+       0000007C            C   133    TMR3_CAPA_L:	.equ	%7C
+       0000007D            C   134    TMR3_CAPA_H:	.equ	%7D
+       0000007E            C   135    TMR3_CAPB_L:	.equ	%7E
+       0000007F            C   136    TMR3_CAPB_H:	.equ	%7F
+       00000080            C   137    TMR3_OC_CTL1:	.equ	%80
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   4
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZiLOG\ZDSII_eZ80Acclaim!_5.3.5\include\zilog\ez80f91.inc
+       00000081            C   138    TMR3_OC_CTL2:	.equ	%81
+       00000082            C   139    TMR3_OC0_L:	.equ	%82
+       00000083            C   140    TMR3_OC0_H:	.equ	%83
+       00000084            C   141    TMR3_OC1_L:	.equ	%84
+       00000085            C   142    TMR3_OC1_H:	.equ	%85
+       00000086            C   143    TMR3_OC2_L:	.equ	%86
+       00000087            C   144    TMR3_OC2_H:	.equ	%87
+       00000088            C   145    TMR3_OC3_L:	.equ	%88
+       00000089            C   146    TMR3_OC3_H:	.equ	%89
+                           C   147    
+                           C   148    ;*  PWM 
+                           C   149    
+       00000079            C   150    PWM_CTL1:	.equ	%79
+       0000007A            C   151    PWM_CTL2:	.equ	%7A
+       0000007B            C   152    PWM_CTL3:	.equ	%7B
+       0000007C            C   153    PWM0R_L:	.equ	%7C
+       0000007D            C   154    PWM0R_H:	.equ	%7D
+       0000007E            C   155    PWM1R_L:	.equ	%7E
+       0000007F            C   156    PWM1R_H:	.equ	%7F
+       00000080            C   157    PWM2R_L:	.equ	%80
+       00000081            C   158    PWM2R_H:	.equ	%81
+       00000082            C   159    PWM3R_L:	.equ	%82
+       00000083            C   160    PWM3R_H:	.equ	%83
+       00000084            C   161    PWM0F_L:	.equ	%84
+       00000085            C   162    PWM0F_H:	.equ	%85
+       00000086            C   163    PWM1F_L:	.equ	%86
+       00000087            C   164    PWM1F_H:	.equ	%87
+       00000088            C   165    PWM2F_L:	.equ	%88
+       00000089            C   166    PWM2F_H:	.equ	%89
+       0000008A            C   167    PWM3F_L:	.equ	%8A
+       0000008B            C   168    PWM3F_H:	.equ	%8B
+                           C   169    
+                           C   170    ;*  WDT 
+                           C   171    
+       00000093            C   172    WDT_CTL:	.equ	%93
+       00000094            C   173    WDT_RR:		.equ	%94
+                           C   174    
+                           C   175    ;*  PORT 
+                           C   176    
+       00000096            C   177    PA_DR:		.equ	%96
+       00000097            C   178    PA_DDR:		.equ	%97
+       000000A6            C   179    PA_ALT0:	.equ	%A6
+       00000098            C   180    PA_ALT1:	.equ	%98
+       00000099            C   181    PA_ALT2:	.equ	%99
+       0000009A            C   182    PB_DR:		.equ	%9A
+       0000009B            C   183    PB_DDR:		.equ	%9B
+       000000A7            C   184    PB_ALT0:	.equ	%A7
+       0000009C            C   185    PB_ALT1:	.equ	%9C
+       0000009D            C   186    PB_ALT2:	.equ	%9D
+       0000009E            C   187    PC_DR:		.equ	%9E
+       0000009F            C   188    PC_DDR:		.equ	%9F
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   5
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZiLOG\ZDSII_eZ80Acclaim!_5.3.5\include\zilog\ez80f91.inc
+       000000CE            C   189    PC_ALT0:	.equ	%CE
+       000000A0            C   190    PC_ALT1:	.equ	%A0
+       000000A1            C   191    PC_ALT2:	.equ	%A1
+       000000A2            C   192    PD_DR:		.equ	%A2
+       000000A3            C   193    PD_DDR:		.equ	%A3
+       000000CF            C   194    PD_ALT0:	.equ	%CF
+       000000A4            C   195    PD_ALT1:	.equ	%A4
+       000000A5            C   196    PD_ALT2:	.equ	%A5
+                           C   197    
+                           C   198    ;*  CS 
+                           C   199    
+       000000A8            C   200    CS0_LBR:	.equ	%A8
+       000000A9            C   201    CS0_UBR:	.equ	%A9
+       000000AA            C   202    CS0_CTL:	.equ	%AA
+       000000AB            C   203    CS1_LBR:	.equ	%AB
+       000000AC            C   204    CS1_UBR:	.equ	%AC
+       000000AD            C   205    CS1_CTL:	.equ	%AD
+       000000AE            C   206    CS2_LBR:	.equ	%AE
+       000000AF            C   207    CS2_UBR:	.equ	%AF
+       000000B0            C   208    CS2_CTL:	.equ	%B0
+       000000B1            C   209    CS3_LBR:	.equ	%B1
+       000000B2            C   210    CS3_UBR:	.equ	%B2
+       000000B3            C   211    CS3_CTL:	.equ	%B3
+                           C   212    
+                           C   213    ;*  RAMCTL 
+                           C   214    
+       000000B4            C   215    RAM_CTL:	.equ	%B4
+       000000B4            C   216    RAM_CTL0:	.equ	%B4
+       000000B5            C   217    RAM_ADDR_U:	.equ	%B5
+       000000B6            C   218    MBIST_GPR:	.equ	%B6
+       000000B7            C   219    MBIST_EMR:	.equ	%B7
+                           C   220    
+                           C   221    ;*  SPI 
+                           C   222    
+       000000B8            C   223    SPI_BRG_L:	.equ	%B8
+       000000B9            C   224    SPI_BRG_H:	.equ	%B9
+       000000BA            C   225    SPI_CTL:	.equ	%BA
+       000000BB            C   226    SPI_SR:		.equ	%BB
+       000000BC            C   227    SPI_RBR:	.equ	%BC
+       000000BC            C   228    SPI_TSR:	.equ	%BC
+                           C   229    
+                           C   230    ;*  UART0 
+                           C   231    
+       000000C0            C   232    UART0_RBR:	.equ	%C0
+       000000C0            C   233    UART0_THR:	.equ	%C0
+       000000C0            C   234    UART0_BRG_L:	.equ	%C0
+       000000C1            C   235    UART0_IER:	.equ	%C1
+       000000C1            C   236    UART0_BRG_H:	.equ	%C1
+       000000C2            C   237    UART0_IIR:	.equ	%C2
+       000000C2            C   238    UART0_FCTL:	.equ	%C2
+       000000C3            C   239    UART0_LCTL:	.equ	%C3
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   6
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZiLOG\ZDSII_eZ80Acclaim!_5.3.5\include\zilog\ez80f91.inc
+       000000C4            C   240    UART0_MCTL:	.equ	%C4
+       000000C5            C   241    UART0_LSR:	.equ	%C5
+       000000C6            C   242    UART0_MSR:	.equ	%C6
+       000000C7            C   243    UART0_SPR:	.equ	%C7
+                           C   244    
+                           C   245    ;*  I2C 
+       000000C8            C   246    I2C_SAR:	.equ	%C8
+       000000C9            C   247    I2C_XSAR:	.equ	%C9
+       000000CA            C   248    I2C_DR:		.equ	%CA
+       000000CB            C   249    I2C_CTL:	.equ	%CB
+       000000CC            C   250    I2C_SR:		.equ	%CC
+       000000CC            C   251    I2C_CCR:	.equ	%CC
+       000000CD            C   252    I2C_SRR:	.equ	%CD
+                           C   253    
+                           C   254    ;*  UART1 
+                           C   255    
+       000000D0            C   256    UART1_RBR:	.equ	%D0
+       000000D0            C   257    UART1_THR:	.equ	%D0
+       000000D0            C   258    UART1_BRG_L:	.equ	%D0
+       000000D1            C   259    UART1_IER:	.equ	%D1
+       000000D1            C   260    UART1_BRG_H:	.equ	%D1
+       000000D2            C   261    UART1_IIR:	.equ	%D2
+       000000D2            C   262    UART1_FCTL:	.equ	%D2
+       000000D3            C   263    UART1_LCTL:	.equ	%D3
+       000000D4            C   264    UART1_MCTL:	.equ	%D4
+       000000D5            C   265    UART1_LSR:	.equ	%D5
+       000000D6            C   266    UART1_MSR:	.equ	%D6
+       000000D7            C   267    UART1_SPR:	.equ	%D7
+                           C   268    
+                           C   269    ;*  IR 
+                           C   270    
+       000000BF            C   271    IR_CTL:	.equ	%BF
+                           C   272    
+                           C   273    ;*  CLK 
+                           C   274    
+       000000DB            C   275    CLK_PPD1:	.equ	%DB
+       000000DC            C   276    CLK_PPD2:	.equ	%DC
+                           C   277    
+                           C   278    ;*  RTC 
+                           C   279    
+       000000E0            C   280    RTC_SEC:	.equ	%E0
+       000000E1            C   281    RTC_MIN:	.equ	%E1
+       000000E2            C   282    RTC_HRS:	.equ	%E2
+       000000E3            C   283    RTC_DOW:	.equ	%E3
+       000000E4            C   284    RTC_DOM:	.equ	%E4
+       000000E5            C   285    RTC_MON:	.equ	%E5
+       000000E6            C   286    RTC_YR:		.equ	%E6
+       000000E7            C   287    RTC_CEN:	.equ	%E7
+       000000E8            C   288    RTC_ASEC:	.equ	%E8
+       000000E9            C   289    RTC_AMIN:	.equ	%E9
+       000000EA            C   290    RTC_AHRS:	.equ	%EA
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   7
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZiLOG\ZDSII_eZ80Acclaim!_5.3.5\include\zilog\ez80f91.inc
+       000000EB            C   291    RTC_ADOW:	.equ	%EB
+       000000EC            C   292    RTC_ACTRL:	.equ	%EC
+       000000ED            C   293    RTC_CTRL:	.equ	%ED
+                           C   294    
+                           C   295    ;*  CSBMC 
+                           C   296    
+       000000F0            C   297    CS0_BMC:	.equ	%F0
+       000000F1            C   298    CS1_BMC:	.equ	%F1
+       000000F2            C   299    CS2_BMC:	.equ	%F2
+       000000F3            C   300    CS3_BMC:	.equ	%F3
+                           C   301    
+                           C   302    ;*  FLASH 
+                           C   303    
+       000000F5            C   304    FLASH_KEY:	.equ	%F5
+       000000F6            C   305    FLASH_DATA:	.equ	%F6
+       000000F7            C   306    FLASH_ADDR_U:	.equ	%F7
+       000000F8            C   307    FLASH_CTRL:	.equ	%F8
+       000000F9            C   308    FLASH_FDIV:	.equ	%F9
+       000000FA            C   309    FLASH_PROT:	.equ	%FA
+       000000FB            C   310    FLASH_IRQ:	.equ	%FB
+       000000FC            C   311    FLASH_PAGE:	.equ	%FC
+       000000FD            C   312    FLASH_ROW:	.equ	%FD
+       000000FE            C   313    FLASH_COL:	.equ	%FE
+       000000FF            C   314    FLASH_PGCTL:	.equ	%FF
+                           C   315    
+                           C   316    ;* End  EZ80F91.inc
+                           B     2    
+                           B     3    	define		System_Bank, space = RAM
+                           B     4    	define		Common_Bank, space = RAM
+                           B     5    	define		ROMstart, space = ROM			;place the reset code in ROM @ address 000000h and 
+                           B     6    
+       00000080            B     7    MBASE_load		equ	%80	 ;use C0 for C000 common base and 80 for E000 common base
+                           B     8    
+       00000000            B     9    False			equ	0
+       FFFFFFFF            B    10    True			equ	~ False
+       00000000            B    11    Z80_mode		equ	0
+       00000001            B    12    ADL_mode		equ	1
+       FFFFFFFF            B    13    UseCS0chipSelect	equ	True				;True when using CSX, Flase when using CS3 on my Ez80 e
+                           B    14    
+       00000000            B    15    ValidNextProcessCheck	equ	False				;valid next process address checker in Dispatcher
+       00000000            B    16    ValidRETIaddressCheck	equ	False				;valid next return from interrupt address check in 
+       00000000            B    17    Check4ValidRLR		equ	False
+                           B    18    
+       FFFFFFFF            B    19    NewFlagLogic		equ	True				;False supports MPMSTAT
+       00000000            B    20    NewConsoleMgmtLogic	equ	False				;in XDOS
+       FFFFFFFF            B    21    RandomLEDpattern	equ	True				;choose between random or one pixel at a time pattern
+       00000000            B    22    UsePD_Flags		equ	False				;transition from using 0000 in a PD_Link to a separate bit 
+       FFFFFFFF            B    23    UseRLR.24		equ	True
+       00000000            B    24    UseResBDOSforXIOScons	equ	False				;False = make direct XIOS calls, True = convert to 
+                           B    25    
+       FFFFFFFF            B    26    RespectCPM		equ	True				;enables Dispatch for Constat calls
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   8
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\OSequates.inc
+       FFFFFFFF            B    27    BuildCPMjumpTable	equ	True
+       00000000            B    28    ExpandTabSupp		equ	False				;if all terminals support tabs, set false
+                           B    29    
+       000000C0            B    30    SystemRAMbase		equ	%C0				;Upper byte of 24-bit address. RAM at C00000 -C7FFFF is use
+                           B    31    
+       00C10000            B    32    BasePageImage		equ	%C10000				;User Bank 1
+       0000FF00            B    33    SystemDataPage		equ	%FF00
+       000000E0            B    34    CommonBankHighByte	equ	%E0				;E0
+       0000E000            B    35    CommonBankBase16	equ	%E000				;E000
+       00C0E000            B    36    CommonBase24		equ	%C0E000				;C0E000
+       00C0FF00            B    37    SystemDataBase		equ	CommonBase24 | SystemDataPage	;24-bit address of where to copy SystemData
+                           B    38    
+       00C70000            B    39    Console_Buffers_Bank	equ	%C70000				;%B80000
+                           B    40    
+       00000800            B    41    FlashBuffSize		equ	2048
+       00B80000            B    42    FlashBuffBase		equ	%B80000				;%C70000	
+       0001FFFE            B    43    DriveSize		equ	131070				;number of 512 byte records per logical MP/M drive
+       00000130            B    44    OSversion		equ	%0130				;0130 for MPM, 0030 for CP/M Plus, 0022 for CP/M 2.2
+                           B    45    
+       00000007            B    46    NumMemSegs		equ	7
+       00000010            B    47    NumOfFlags		equ	16
+       00000006            B    48    NumOfConsoles		equ	6				;set for number of consoles supported
+       00000001            B    49    NumOfList		equ	1
+       000005A0            B    50    LockListSize		equ	NumOfListItems	* 10		;10 bytes per entry	600h
+       00000006            B    51    SystemDrive		equ	'F' - %40				;
+       00000000            B    52    EnableCPMbits		equ	False				;enable CP/M compatiblity bits in FCBs
+       00000000            B    53    UseSystemDrive		equ	False
+                           B    54    
+       00000010            B    55    MaxLockedRecords	equ	16
+       00000080            B    56    MaxOpenFiles		equ	128
+       00000090            B    57    NumOfListItems		equ	144
+                           B    58    
+                           B    59    
+                           B    60    ;		XDOS equates
+                           B    61    
+                           B    62    ;	Process Descriptor PD_Status values
+                           B    63    
+       00000000            B    64    Ready_To_Run		equ	0
+       00000001            B    65    DeQueueing		equ	1
+       00000002            B    66    EnQueueing		equ	2
+       00000004            B    67    Flag_Waiting		equ	4
+       00000005            B    68    Delaying		equ	5
+       00000006            B    69    Set_List		equ	6
+       00000007            B    70    Terminate		equ	7	
+       00000008            B    71    Set_Priority		equ	8
+       00000009            B    72    Dispatch		equ	9
+       0000000A            B    73    Attach_Console		equ	10
+       0000000B            B    74    Detach_Console		equ	11
+       0000000C            B    75    Set_Console		equ	12
+       0000000D            B    76    Attach_List		equ	13
+       0000000E            B    77    Detach_List		equ	14
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:   9
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\OSequates.inc
+                           B    78    
+                           B    79    
+                           B    80    ;	Process Descriptor offsets	-for use in both HL offset arithmetic and IX & IY offsets
+                           B    81    
+       00000000            B    82    PD_Link			equ	0
+       00000002            B    83    PD_Status		equ	2
+       00000003            B    84    PD_Priority		equ	3
+       00000004            B    85    PD_SPS_save		equ	4		;16 bit
+       00000006            B    86    PD_name_0		equ	6
+       00000007            B    87    PD_name_1		equ	7
+       00000008            B    88    PD_name_2		equ	8
+       00000009            B    89    PD_name_3		equ	9
+       0000000A            B    90    PD_name_4		equ	10
+       0000000B            B    91    PD_name_5		equ	11
+       0000000C            B    92    PD_name_6		equ	12
+       0000000D            B    93    PD_name_7		equ	13
+       0000000E            B    94    PD_List_Console		equ	14
+       0000000F            B    95    PD_MemSeg		equ	15
+       00000010            B    96    PD_Delay_Parameter	equ	16
+       00000012            B    97    PD_Thread		equ	18
+       00000014            B    98    PD_DMA			equ	20
+       00000016            B    99    PD_Drive_User		equ	22
+       00000017            B   100    PD_Dir_Count		equ	23
+       00000019            B   101    PD_Search_Length	equ	25
+       0000001A            B   102    PD_SearchA		equ	26
+       0000001C            B   103    PD_Drives_Accessed	equ	28
+       0000001D            B   104    PD_Compatibility_Bits	equ	29
+       0000001E            B   105    PD_AF_save		equ	30
+       00000021            B   106    PD_BC_save		equ	33
+       00000024            B   107    PD_DE_save		equ	36
+       00000027            B   108    PD_HL_save		equ	39
+       0000002A            B   109    PD_IX_save		equ	42
+       0000002D            B   110    PD_IY_save		equ	45
+       00000030            B   111    PD_String_Delimeter	equ	48		;new to MP/M -copied from CP/M Plus, String Delimeter for Function 
+       00000031            B   112    PD_Flags		equ	49		;Process Descriptor status flags
+       00000032            B   113    PD_MultiSec_Count	equ	50
+       00000033            B   114    PD_PD_count		equ	51		;This is the maximum DRI-specified Process Descriptor size
+                           B   115    
+       00000034            B   116    PD_SPL_save		equ	52		;from here on are my extensions to the PD
+       00000037            B   117    PD_AF_prime_save	equ	55
+       0000003A            B   118    PD_BC_prime_save	equ	58
+       0000003D            B   119    PD_DE_prime_save	equ	61
+       00000040            B   120    PD_HL_prime_save	equ	64
+                           B   121    
+       00000043            B   122    PDsize			equ	67
+                           B   123    
+                           B   124    
+                           B   125    ;	PD_Flags bit assignments
+                           B   126    
+       00000000            B   127    EndOfPD_LinkedList	equ	0		;replaces PD_Link = 0000 0=not end of list, 1=endof linked list
+       00000001            B   128    EndOfPD_Thread		equ	1
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  10
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\OSequates.inc
+                           B   129    
+                           B   130    
+                           B   131    
+                           B   132    ;	Memory Descriptor offsets
+                           B   133    
+       00000000            B   134    MD_Base			equ	0
+       00000001            B   135    MD_Size			equ	1
+       00000002            B   136    MD_Attribute		equ	2
+       00000003            B   137    MD_Bank			equ	3
+                           B   138    
+                           B   139    
+                           B   140    ;	QCB	Linked Queue Control Block elements
+                           B   141    
+       00000000            B   142    QCB.Queue_Link		equ	0
+       00000002            B   143    QCB.Name_0		equ	2		;ASCII name of queue - 8 bytes
+       00000003            B   144    QCB.Name_1		equ	3
+       0000000A            B   145    QCB.Message_Length	equ	10
+       0000000C            B   146    QCB.Nmb_Msgs		equ	12
+       0000000E            B   147    QCB.DQPH		equ	14
+       00000010            B   148    QCB.NQPH		equ	16
+       00000016            B   149    QCB.Message_Count	equ	22
+       00000012            B   150    QCB.Message_Head	equ	18
+       00000014            B   151    QCB.Message_Tail	equ	20
+       00000016            B   152    QCB.Buffer_Head		equ	22
+       00000018            B   153    QCB.Buffer		equ	24		;n bytes: msg lengtht times number of messages
+                           B   154    
+                           B   155    
+                           B   156    ;	QCB	Circular Queue Control Block elements
+                           B   157    
+                           B   158    ;QCB.Queue_Link		equ	0
+                           B   159    ;QCB.Name_0		equ	2
+                           B   160    ;QCB.Message_Length	equ	10
+                           B   161    ;QCB.Nmb_Msgs		equ	12
+                           B   162    ;QCB.DQPH		equ	14
+                           B   163    ;QCB.NQPH		equ	16s
+       00000012            B   164    QCB.Message_In		equ	18		; -unique to Circular Queues
+       00000014            B   165    QCB.Message_Out		equ	20		; -unique to Circular Queue
+                           B   166    ;QCB.Message_Count	equ	22
+                           B   167    ;QCB.Buffer		equ	24		;n bytes: msg length times number of messages
+                           B   168    
+                           B   169    
+                           B   170    ;	UQCB	User Queue Control Block elements
+                           B   171    
+       00000000            B   172    UQCB.Pointer		equ	0		;address of queue during Open Queue operation
+       00000002            B   173    UQCB.Message_Pointer	equ	2		;address of user buffer
+       00000004            B   174    UQCB.Name		equ	4		;ASCII name of queue - 8 bytes
+                           B   175    
+                           B   176    
+                           B   177    
+                           B   178    ;	Assignment Parameter Block offsets
+                           B   179    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  11
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\OSequates.inc
+       00000000            B   180    APB_Console		equ	0
+       00000001            B   181    APB_Name		equ	1
+       00000009            B   182    APB_Match_Status	equ	9
+                           B   183    
+                           B   184    
+                           B   185    
+                           B   186    ;	.comment 	"
+                           B   187    ;	memory-mapped I/O addresses for Compact Flash chip
+                           B   188    ;	CF REG pin 44 is tied to Vdd on both CF0 and CF1
+                           B   189    ;	CF A10 pin 8 comes from CPU A12
+                           B   190    
+                           B   191    	IF	UseCS0chipSelect
+                           B   192    
+                           B   193    ;CFregister0		equ	%400000
+                           B   194    ;CFregister1		equ	%402001;%400001
+                           B   195    ;CFregister2		equ	%400002
+                           B   196    ;CFregister3		equ	%400003
+                           B   197    ;CFregister4		equ	%400004
+                           B   198    ;CFregister5		equ	%400005
+                           B   199    ;CFregister6		equ	%400006
+                           B   200    ;CFregister7		equ	%402007		;%400007
+                           B   201    ;CFregister8		equ	%401008
+                           B   202    ;CFregister9		equ	%401009
+                           B   203    
+                           B   204    
+                           B   205    ;CF0			equ	%400000
+                           B   206    ;CF0_A10			equ	%402000	;%401400	;%401000
+                           B   207    
+                           B   208    ;CF1			equ	%402000
+                           B   209    ;CF1_A10			equ	%403000
+                           B   210    ;CFinput			equ	%408000
+       00002050            B   211    CFoutput0		equ	%002050		;%40A000
+                           B   212    ;CFoutput1		equ	%40C000
+                           B   213    
+                           B   214    
+                           B   215    
+                           B   216    ;	memory-mapped I/O addresses for SCC chips
+                           B   217    
+       00002020            B   218    SCC0_B_Command		equ	%002020			;%404000
+       00002021            B   219    SCC0_B_Data		equ	%002021			;%404001
+                           B   220    
+       00002022            B   221    SCC0_A_Command		equ	%002022			;%404002
+       00002023            B   222    SCC0_A_Data		equ	%002023			;%404003
+                           B   223    
+       00002030            B   224    SCC1_B_Command		equ	%002030			;%406000
+       00002031            B   225    SCC1_B_Data		equ	%002031			;%406001
+                           B   226    
+       00002032            B   227    SCC1_A_Command		equ	%002032			;%406002
+       00002033            B   228    SCC1_A_Data		equ	%002033			;%406003
+                           B   229    
+                           B   230    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  12
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\OSequates.inc
+                           B   231    
+                           B   232    	ELSE
+                           B   233    
+                           B   234    ;	memory-mapped I/O addresses for Compact Flash chip
+                           B   235    
+                           B   236    ;CFregister0		equ	%E00000
+                           B   237    ;CFregister1		equ	%E00001
+                           B   238    ;CFregister2		equ	%E00002
+                           B   239    ;CFregister3		equ	%E00003
+                           B   240    ;CFregister4		equ	%E00004
+                           B   241    ;CFregister5		equ	%E00005
+                           B   242    ;CFregister6		equ	%E00006
+                           B   243    ;CFregister7		equ	%E00007
+                           B   244    ;CFregister8		equ	%D01008
+                           B   245    ;CFregister9		equ	%D01009
+                           B   246    
+                           B   247    
+                           B   248    ;CF0			equ	%E00000
+                           B   249    ;CF0_A10			equ	%E01000
+                           B   250    ;CF1			equ	%D02000
+                           B   251    ;CF1_A10		equ	%D03000
+                           B   252    ;CFinput			equ	%E08000
+                           B   253    CFoutput0		equ	%E0A000
+                           B   254    ;CFoutput1		equ	%E0C000
+                           B   255    
+                           B   256    
+                           B   257    ;	memory-mapped I/O addresses for SCC chips
+                           B   258    
+                           B   259    SCC0_B_Command		equ	%E04000
+                           B   260    SCC0_B_Data		equ	%E04001
+                           B   261    
+                           B   262    SCC0_A_Command		equ	%E04002
+                           B   263    SCC0_A_Data		equ	%E04003
+                           B   264    
+                           B   265    SCC1_B_Command		equ	%E06000
+                           B   266    SCC1_B_Data		equ	%E06001
+                           B   267    
+                           B   268    SCC1_A_Command		equ	%E06002
+                           B   269    SCC1_A_Data		equ	%E06003
+                           B   270    
+                           B   271    	ENDIF
+                           B   272    
+                           B   273    ;	SCC register equates
+                           B   274    
+       00000000            B   275    WR0			equ	0
+       00000001            B   276    WR1			equ	1
+       00000002            B   277    WR2			equ	2
+       00000003            B   278    WR3			equ	3
+       00000004            B   279    WR4			equ	4
+       00000005            B   280    WR5			equ	5
+       00000006            B   281    WR6			equ	6
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  13
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\OSequates.inc
+       00000007            B   282    WR7			equ	7
+       00000008            B   283    WR8			equ	8
+       00000009            B   284    WR9			equ	9
+       0000000A            B   285    WR10			equ	10
+       0000000B            B   286    WR11			equ	11
+       0000000C            B   287    WR12			equ	12
+       0000000D            B   288    WR13			equ	13
+       0000000E            B   289    WR14			equ	14
+       0000000F            B   290    WR15			equ	15
+                           B   291    
+                           B   292    
+                           B   293    ;	there is no known syntax that the assembler accepts to assemble LD.xxx   R,(HL) e.g,LD.S	C,(
+                           B   294    ;	the lead-in byte for LD.SIL and (all other short forms) is incorrectly assigned by the assemble
+                           B   295    ;	52 is incorrect; it's a diffrent lead-in opcode for other instructions.Use only when all legiti
+                           B   296    
+                           B   297    LDsil:	macro	reg1,reg2
+                           B   298    	db	52h
+                           B   299    	LD	reg1,reg2
+                           B   300    	endmac  LDsil
+                           B   301    
+                           B   302    
+                           B   303    ;	While we are at it, the equivalent for ADD  A,(HL), ADC  A,(HL), SUB  A,(HL) and SBC  A,(HL) re
+                           B   304    ;	The tables in the assembler are missing most for short form suffix support for the above instru
+                           B   305    
+                           B   306    
+                           B   307    Switch_Bank:	macro
+                           B   308    		OR		A,SystemRAMbase
+                           B   309    		LD		MB,A			;2T		;change MBASE to the new bank, but only if in ADL mode
+                           B   310    		OUT0		(RAM_ADDR_U),A		;4T		;MP/M Common bank is moved on top of new MBASE
+                           B   311    		endmac
+                           B   312    
+                           B   313    
+                           B   314    OffsetHL:		macro
+                           B   315    	;	PUSH	AF
+                           B   316    		LD		A,D
+                           B   317    		ADD		A,L
+                           B   318    		LD		L,A
+                           B   319    		LD		A,00
+                           B   320    		ADC		A,H
+                           B   321    		LD		H,A
+                           B   322    	;	POP	AF
+                           B   323    		endmac
+                           A    17    
+                           A    18    ;	Common entry points and locations
+                           A    19    
+       00000005            A    20    DeviceNum:	equ		5	;use the sixth SIO port for the modem	
+                           A    21    
+                           A    22    ;
+                           A    23    ; Xbdos function codes
+                           A    24    ;
+                           A    25    ;WBOOT:	 EQU	0	; System Reset
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  14
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+                           A    26    ;GETCON: EQU	1	; Console Input A<char
+                           A    27    ;OUTCON: EQU	2	; Console Output E=char
+                           A    28    ;GETRDR: EQU	3	; Reader Input A<char
+                           A    29    ;DIRCIO: EQU	6	; Direct Console I/O E=char/FE/FF A<char
+       00000009            A    30    PrintString 		equ	9	; Print $ String DE=addr
+       0000000A            A    31    ReadConsoleBuffer	equ	10	; Read Console Buffer DE=addr
+                           A    32    ;GETCSTS:EQU	11	; Get Console Status A<status (00empty FFdata)
+                           A    33    ;GETVER: EQU	12	; Return Version Number HL<version
+                           A    34    ;RSTDSK: EQU	13	; Reset Disk System
+                           A    35    ;SETDSK: EQU	14	; Select Disk E=diskno
+       0000000F            A    36    OpenFile		equ	15	; Open File DE=FCBaddr A<handle (FFerr)
+       00000010            A    37    CloseFile		equ	16	; Close File DE=FCBaddr A<handle (FFerr)
+       00000011            A    38    SearchForFirst		equ	17	; Search for First DE=FCBaddr A<handle (FFerr)
+       00000012            A    39    SearchForNext		equ	18	; Search for Next A<handle (FFerr)
+       00000013            A    40    DeleteFile		equ	19	; Delete File DE=FCBaddr A<handle (FFerr)
+       00000014            A    41    ReadSequential		equ	20	; Read Sequential DE=FCBaddr A<status (00ok)
+       00000015            A    42    WriteSequential  	equ	21	; Write Sequential DE=FCBaddr A<status (00ok)
+       00000016            A    43    CreateFile: 		equ	22	; Make File  DE=FCBaddr A<handle (FFerr)
+       0000001A            A    44    SetDMAadr:		equ	26	; Set DMA Address DE=addr
+       00000030            A    45    FlushBuffers		equ	48
+       0000008D            A    46    XdosDelay		equ	141
+       0000008F            A    47    TerminateProcess	equ	143
+       00000092            A    48    AttConsoleFunc		equ	146
+       00000098            A    49    ParseFilename		equ	152
+       0000009B            A    50    GetDateTime		equ	155
+       0000009C            A    51    GetProcDescAdr		equ	156
+       000000A1            A    52    CondAttachList		equ	161
+       000000A2            A    53    CondAttachConsole	equ	162
+                           A    54    
+                           A    55    ; ASCII codes
+                           A    56    
+       0000000A            A    57    LF			equ	'J'-40h	; ^J LF
+       0000000D            A    58    CR 			equ 	'M'-40h	; ^M CR/ENTER
+       00000001            A    59    SOH			equ	'A'-40h	; ^A CTRL-A
+       00000004            A    60    EOT			equ	'D'-40h	; ^D = End of Transmission
+       00000006            A    61    ACK			equ	'F'-40h	; ^F = Positive Acknowledgement
+       00000015            A    62    NAK			equ	'U'-40h	; ^U = Negative Acknowledgement
+       00000018            A    63    CAN			equ	'X'-40h	; ^X = Cancel
+       00C0C36A            A    64    DFCBcr			equ 	DFCB +32 ; Current record
+                           A    65    
+                           A    66    
+                           A    67    	public		XmodemRcv_Pd
+                           A    68    	external	Xdos.ADL,SelectDisk,SetDMAaddress,WriteDisk,UserMemSeg
+                           A    69    
+                           A    70    
+                           A    71    	section		Common_Bank
+                           A    72    
+                           A    73    ;	Process Descriptors must reside in Z80 common bank until I can code an ADL version of relevant 
+                           A    74    
+C0F39D 0000                A    75    XmodemRcv_Pd:		dw		0000
+C0F39F 00                  A    76    			db		00				;status
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  15
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+C0F3A0 FA                  A    77    			db		250				;priority
+C0F3A1 B2BA                A    78    			dw		XmdmRcv_SPStop
+C0F3A3 586D6F64 656D5278   A    79    			db		'XmodemRx'			;process name
+C0F3AB 04                  A    80    			db		04				;list/console
+C0F3AC 00                  A    81    			db		00				;MemSeg
+C0F3AD                     A    82    			ds		2				;DPARAM
+C0F3AF                     A    83    			ds		2				;THREAD
+C0F3B1 74C3                A    84    			dw		scratch & %FFFF	 		;DMA address
+C0F3B3 00                  A    85    			db		00				;disk select
+C0F3B4                     A    86    			ds		2				;DCNT
+C0F3B6                     A    87    			ds		1				;SEARCHL
+C0F3B7                     A    88    			ds		2				;SEARCHa
+C0F3B9                     A    89    			ds		2				;PD extent
+C0F3BB                     A    90    			ds		4 * 3				;registers AF BC DE		
+C0F3C7 9DF3C0              A    91    			dw24		XmodemRcv_Pd			;at birth, IX points to this PD
+C0F3CA                     A    92    			ds		3				;at birth, IY points to
+C0F3CD                     A    93    			ds		2				;not currently used
+C0F3CF                     A    94    			ds		2				;PD extension
+C0F3D1 04BBC0              A    95    			dw24		XmdmRcv_SPLtop			;SPL
+C0F3D4                     A    96    			ds		4 * 3				;AF' BC' DE' HL'
+                           A    97    
+                           A    98    
+                           A    99    	section		System_Bank					;all code and variables can go in System Bank
+                           A   100    
+C0BA92                     A   101    			ds		32				;40 16 bit words deep
+C0BAB2 08BB                A   102    XmdmRcv_SPStop:		dw		XmodemRcv_Entry
+                           A   103    
+C0BAB4                     A   104    			ds		80				;20 levels deep ... 24 bit addresses + MADL byte
+C0BB04                     A   105    XmdmRcv_SPLtop:
+C0BB04 03                  A   106    			db		03				;at process life creation, 02 for Z80 mode, 03 for ADL mode
+C0BB05 08BBC0              A   107    			dw24		XmodemRcv_Entry			;SPL and Entry address: use dw for Z80 mode
+                           A   108    
+                           A   109    
+                           A   110    
+                           A   111    
+                           A   112    	.ASSUME		ADL = 1			;ADL 24-bit address mode
+                           A   113    
+                           A   114    ;	Process birth starts here. Both stack pointers are already set, as well IX points to base of it
+                           A   115    
+C0BB08 1E00                A   116    XmodemRcv_Entry: LD		E,00
+C0BB0A 0E6E                A   117    		LD		C,110			;set String Delimeter
+C0BB0C 5BCD 43 10 C0       A   118    		CALL.IL		Xdos.ADL
+                           A   119    
+C0BB11 0EA2                A   120    		LD		C,162
+C0BB13 5BCD 43 10 C0       A   121    		CALL.IL		Xdos.ADL		;do a conditional attach console function
+                           A   122    
+C0BB18 11B40000            A   123    		LD		DE,180
+C0BB1C 0E8D                A   124    		LD		C,XdosDelay
+C0BB1E 5BCD 43 10 C0       A   125    		CALL.IL		Xdos.ADL		;delay for 3 seconds
+                           A   126    
+                           A   127    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  16
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+                           A   128    ;	Print a greeting to the screen
+                           A   129    
+C0BB23 CD EE C1 C0         A   130    		CALL		InlinePrint		;.IL suffix intentially not used here
+C0BB27 44697265 63746F72   A   131    		db		'Directory Erase and XMODEM Receive Utility',CR,LF,LF,00
+C0BB2F 79204572 61736520 
+C0BB37 616E6420 584D4F44 
+C0BB3F 454D2052 65636569 
+C0BB47 76652055 74696C69 
+C0BB4F 74790D0A 0A00 
+                           A   132    
+                           A   133    
+                           A   134    ;	ask if to do directory erase
+                           A   135    
+C0BB55 CD EE C1 C0         A   136    EraseQuestionLoop: CALL		InlinePrint		;.IL suffix intentially not used here
+C0BB59 50726F63 65656420   A   137    		db		'Proceed with erasing directory?',CR,LF,LF,'	Y or N:',00
+C0BB61 77697468 20657261 
+C0BB69 73696E67 20646972 
+C0BB71 6563746F 72793F0D 
+C0BB79 0A0A0959 206F7220 
+C0BB81 4E3A00 
+                           A   138    
+C0BB84 0E03                A   139    		LD		C,3
+C0BB86 5BCD 43 10 C0       A   140    		CALL.IL		Xdos.ADL
+                           A   141    
+C0BB8B CBAF                A   142    		RES		5,A			;force uppercase
+                           A   143    
+C0BB8D FE59                A   144    		CP		A,'Y'
+C0BB8F 28 08               A   145    		JR		Z,ProceedWithErase
+                           A   146    
+C0BB91 FE4E                A   147    		CP		A,'N'
+C0BB93 CA 10 BD C0         A   148    		JP		Z,XmodemQuestion
+                           A   149    
+C0BB97 18 BC               A   150    		JR		EraseQuestionLoop
+                           A   151    
+                           A   152    
+                           A   153    
+                           A   154    ;	Ask which drive directory to erase
+                           A   155    
+C0BB99                     A   156    ProceedWithErase:
+                           A   157    
+C0BB99 CD EE C1 C0         A   158    $$:		CALL		InlinePrint		;.IL suffix intentially not used here
+C0BB9D 57686963 68204472   A   159    		db		'Which Drive directory to erase? choose from A through P:',CR,LF,LF,00
+C0BBA5 69766520 64697265 
+C0BBAD 63746F72 7920746F 
+C0BBB5 20657261 73653F20 
+C0BBBD 63686F6F 73652066 
+C0BBC5 726F6D20 41207468 
+C0BBCD 726F7567 6820503A 
+C0BBD5 0D0A0A00 
+                           A   160    
+C0BBD9 0E03                A   161    		LD		C,3
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  17
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+C0BBDB 5BCD 43 10 C0       A   162    		CALL.IL		Xdos.ADL
+                           A   163    
+C0BBE0 CBAF                A   164    		RES		5,A			;force uppercase
+                           A   165    
+C0BBE2 FE41                A   166    		CP		A,'A'
+C0BBE4 38 B3               A   167    		JR		C,ProceedWithErase	;unacceptable answer
+                           A   168    
+C0BBE6 FE51                A   169    		CP		A,'Q'
+C0BBE8 30 AF               A   170    		JR		NC,ProceedWithErase	;unacceptable answer
+                           A   171    
+                           A   172    
+                           A   173    ;	Confirm Drive choice
+                           A   174    
+C0BBEA 32 60 BC C0         A   175    		LD		(SavedDriveChoice),A
+                           A   176    
+C0BBEE CD EE C1 C0         A   177    		CALL		InlinePrint
+C0BBF2 506C6561 73652043   A   178    		db		'Please Confirm Drive directory that will be erased is Drive ',00
+C0BBFA 6F6E6669 726D2044 
+C0BC02 72697665 20646972 
+C0BC0A 6563746F 72792074 
+C0BC12 68617420 77696C6C 
+C0BC1A 20626520 65726173 
+C0BC22 65642069 73204472 
+C0BC2A 69766520 00 
+                           A   179    
+C0BC2F 3A 60 BC C0         A   180    		LD		A,(SavedDriveChoice)
+C0BC33 5F                  A   181    		LD		E,A
+C0BC34 0E04                A   182    		LD		C,4
+C0BC36 5BCD 43 10 C0       A   183    		CALL.IL		Xdos.ADL
+                           A   184    
+C0BC3B CD EE C1 C0         A   185    $$:		CALL		InlinePrint
+C0BC3F 0D0A0A09 59206F72   A   186    		db		CR,LF,LF,'	Y or N:',00
+C0BC47 204E3A00 
+                           A   187    
+C0BC4B 0E03                A   188    		LD		C,3
+C0BC4D 5BCD 43 10 C0       A   189    		CALL.IL		Xdos.ADL
+                           A   190    
+C0BC52 CBAF                A   191    		RES		5,A			;force uppercase
+                           A   192    
+C0BC54 FE59                A   193    		CP		A,'Y'
+C0BC56 28 09               A   194    		JR		Z,StartErase
+                           A   195    
+C0BC58 FE4E                A   196    		CP		A,'N'
+C0BC5A CA 99 BB C0         A   197    		JP		Z,ProceedWithErase	;re-ask the whichDrive question
+C0BC5E 18 DB               A   198    		JR		$B			;answer not acceptable, try again
+                           A   199    
+C0BC60 FF                  A   200    SavedDriveChoice: DB		0FFh
+                           A   201    
+                           A   202    
+                           A   203    ;	at this point Drive directory to erase has been confirmed, begin execution	XIOS is used direct
+                           A   204    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  18
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+C0BC61 01 A0 C6 C0         A   205    StartErase	LD		BC,EraseImage
+C0BC65 5BCD 2F B8 C0       A   206    		CALL.IL		SetDMAaddress
+                           A   207    
+C0BC6A 3A 60 BC C0         A   208    		LD		A,(SavedDriveChoice)
+C0BC6E D641                A   209    		SUB		A,'A'
+                           A   210    
+C0BC70 4F                  A   211    		LD		C,A		;0=A
+C0BC71 5BCD 1E B8 C0       A   212    		CALL.IL		SelectDisk
+                           A   213    
+                           A   214    
+C0BC76 403A A0 EF          A   215    		LD.SIS		A,(UserMemSeg & %FFFF)		;returns with the user bank in A -a copy of PD MemS
+C0BC7A FD6F                A   216    		LD		IYL,A				;save it in A
+                           A   217    
+C0BC7C 3E00                A   218    		LD		A,00
+C0BC7E 4032 A0 EF          A   219    		LD.SIS		(UserMemSeg & %FFFF),A		;returns with the user bank in A -a copy of PD MemS
+C0BC82 FDE5                A   220    		PUSH		IY
+                           A   221    
+                           A   222    
+C0BC84 21000400            A   223    		LD		HL,1024		;record counter 4096 directory entries / 4 entries per record = 1024 12
+C0BC88 11000000            A   224    		LD		DE,0000
+                           A   225    
+C0BC8C DDE5                A   226    $$:		PUSH		IX
+C0BC8E E5                  A   227    		PUSH		HL
+C0BC8F D5                  A   228    		PUSH		DE
+                           A   229    
+C0BC90 0E01                A   230    		LD		C,1		;write type 1= DIR
+C0BC92 0600                A   231    		LD		B,00		;high byte of requested 18 byte record
+                           A   232    
+C0BC94 5BCD 8E B8 C0       A   233    		CALL.IL		WriteDisk
+                           A   234    
+C0BC99 BF                  A   235    		CP		A,A
+C0BC9A 20 FE               A   236    		JR		NZ,$
+                           A   237    
+C0BC9C D1                  A   238    		POP		DE
+C0BC9D E1                  A   239    		POP		HL
+C0BC9E DDE1                A   240    		POP		IX
+                           A   241    
+C0BCA0 13                  A   242    		INC		DE			;increase the 128 byte record count by 1
+                           A   243    
+C0BCA1 2B                  A   244    		DEC		HL			;decrement the 128 byte record counter
+C0BCA2 7D                  A   245    		LD		A,L
+C0BCA3 B4                  A   246    		OR		A,H			;check record counter reaching 0000 
+C0BCA4 20 E6               A   247    		JR		NZ,$B			;still more to do, loop back again
+                           A   248    
+                           A   249    
+C0BCA6 FDE1                A   250    		POP		IY
+C0BCA8 FD7D                A   251    		LD		A,IYL
+C0BCAA 4032 A0 EF          A   252    		LD.SIS		(UserMemSeg & %FFFF),A	;put the value back as we found it
+                           A   253    
+                           A   254    
+                           A   255    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  19
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+                           A   256    ;	state drive directory erasure completed and ask if to do another
+                           A   257    
+C0BCAE CD EE C1 C0         A   258    $$:		CALL		InlinePrint
+C0BCB2 0D0A0A44 69726563   A   259    		db		CR,LF,LF,'Directory sucessfully cleared ! ',CR,LF,LF,'Do another directory? Y or N 
+C0BCBA 746F7279 20737563 
+C0BCC2 65737366 756C6C79 
+C0BCCA 20636C65 61726564 
+C0BCD2 2021200D 0A0A446F 
+C0BCDA 20616E6F 74686572 
+C0BCE2 20646972 6563746F 
+C0BCEA 72793F20 59206F72 
+C0BCF2 204E2020 202000 
+                           A   260    
+C0BCF9 0E03                A   261    		LD		C,3
+C0BCFB 5BCD 43 10 C0       A   262    		CALL.IL		Xdos.ADL
+                           A   263    
+C0BD00 CBAF                A   264    		RES		5,A			;force uppercase
+                           A   265    
+C0BD02 FE59                A   266    		CP		A,'Y'
+C0BD04 CA 99 BB C0         A   267    		JP		Z,ProceedWithErase
+                           A   268    
+C0BD08 FE4E                A   269    		CP		A,'N'
+C0BD0A CA 10 BD C0         A   270    		JP		Z,XmodemQuestion
+                           A   271    
+C0BD0E 18 9E               A   272    		JR		$B
+                           A   273    
+                           A   274    
+                           A   275    
+C0BD10 CD EE C1 C0         A   276    XmodemQuestion:	CALL		InlinePrint		;.IL suffix intentially not used here
+C0BD14 50726F63 65656420   A   277    		db		'Proceed with receiving an Xmodem file?',CR,LF,LF,'	 Y or N:  ',00
+C0BD1C 77697468 20726563 
+C0BD24 65697669 6E672061 
+C0BD2C 6E20586D 6F64656D 
+C0BD34 2066696C 653F0D0A 
+C0BD3C 0A092059 206F7220 
+C0BD44 4E3A2020 00 
+                           A   278    
+C0BD49 0E03                A   279    		LD		C,3
+C0BD4B 5BCD 43 10 C0       A   280    		CALL.IL		Xdos.ADL
+                           A   281    
+C0BD50 CBAF                A   282    		RES		5,A				;force uppercase
+                           A   283    
+C0BD52 FE59                A   284    		CP		A,'Y'
+C0BD54 28 0A               A   285    		JR		Z,ProceedWithTransfer
+                           A   286    
+C0BD56 FE4E                A   287    		CP		A,'N'
+C0BD58 CA 4F C1 C0         A   288    		JP		Z,Exitt
+                           A   289    
+C0BD5C C3 55 BB C0         A   290    		JP		EraseQuestionLoop
+                           A   291    
+                           A   292    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  20
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+                           A   293    
+C0BD60                     A   294    ProceedWithTransfer:
+C0BD60 CD EE C1 C0         A   295    		CALL		InlinePrint
+C0BD64 0D0A0A45 6E746572   A   296    		db		CR,LF,LF,'Enter name of file to be received: ',00
+C0BD6C 206E616D 65206F66 
+C0BD74 2066696C 6520746F 
+C0BD7C 20626520 72656365 
+C0BD84 69766564 3A2000 
+                           A   297    
+                           A   298    
+C0BD8B 21 CD C2 C0         A   299    		LD		HL,ConsoleBuffer +2
+C0BD8F 360D                A   300    		LD		(HL),CR
+C0BD91 11 CE C2 C0         A   301    		LD		DE,ConsoleBuffer +3
+C0BD95 010E0000            A   302    		LD		BC,14
+C0BD99 EDB0                A   303    		LDIR					;fill read buffer with a delimiter
+                           A   304    		
+                           A   305    
+C0BD9B 11 CB C2 C0         A   306    		LD		DE,ConsoleBuffer
+C0BD9F 0E0A                A   307    		LD		C,ReadConsoleBuffer	;Read Console Buffer function
+C0BDA1 5BCD 43 10 C0       A   308    		CALL.IL		Xdos.ADL
+                           A   309    
+                           A   310    
+C0BDA6 CD EE C1 C0         A   311    		CALL		InlinePrint
+C0BDAA 0D0A0A00            A   312    		db		CR,LF,LF,00
+                           A   313    
+C0BDAE 11 C7 C2 C0         A   314    		LD		DE,PFCB
+C0BDB2 0E98                A   315    		LD		C,152			;Parse Filename function
+C0BDB4 5BCD 43 10 C0       A   316    		CALL.IL		Xdos.ADL
+                           A   317    
+C0BDB9 23                  A   318    		INC		HL
+C0BDBA 7D                  A   319    		LD		A,L
+C0BDBB B4                  A   320    		OR		A,H
+C0BDBC 20 45               A   321    		JR		NZ,CheckFileName
+                           A   322    
+C0BDBE CD EE C1 C0         A   323    		CALL		InlinePrint
+C0BDC2 0D0A0A65 72726F72   A   324    		db		CR,LF,LF,'error returned from Parse Filename function',CR,LF,LF,00
+C0BDCA 20726574 75726E65 
+C0BDD2 64206672 6F6D2050 
+C0BDDA 61727365 2046696C 
+C0BDE2 656E616D 65206675 
+C0BDEA 6E637469 6F6E0D0A 
+C0BDF2 0A00 
+                           A   325    
+C0BDF4 115A0000            A   326    		LD		DE,90
+C0BDF8 0E8D                A   327    		LD		C,XdosDelay
+C0BDFA 5BCD 43 10 C0       A   328    		CALL.IL		Xdos.ADL		;delay for 3 seconds so that the greeting finishes
+                           A   329    
+C0BDFF C3 60 BD C0         A   330    		JP		ProceedWithTransfer
+                           A   331    
+                           A   332    
+                           A   333    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  21
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+C0BE03 3A 4B C3 C0         A   334    CheckFileName:	ld		A,(DFCB+1)		; Check if we got a filename
+C0BE07 FE20                A   335    		cp		A,' '
+C0BE09 CA 2D C1 C0         A   336    		jp		Z,NoFileName
+                           A   337    
+C0BE0D CD EE C1 C0         A   338    		CALL		InlinePrint
+C0BE11 476F6F64 2066696C   A   339    		db		'Good filename entered.',CR,LF,LF,00
+C0BE19 656E616D 6520656E 
+C0BE21 74657265 642E0D0A 
+C0BE29 0A00 
+                           A   340    
+C0BE2B CD EE C1 C0         A   341    		CALL		InlinePrint		;.IL suffix intentially not used here
+C0BE2F 49732074 68697320   A   342    		db		'Is this filename correct?   ',00
+C0BE37 66696C65 6E616D65 
+C0BE3F 20636F72 72656374 
+C0BE47 3F202020 00 
+                           A   343    
+C0BE4C 5BCD B3 C1 C0       A   344    		CALL.IL		PrintFilename
+                           A   345    
+C0BE51 CD EE C1 C0         A   346    		CALL		InlinePrint
+C0BE55 0D0A0A09 09285920   A   347    		db		CR,LF,LF,'		(Y or N)  ',00
+C0BE5D 6F72204E 29202000 
+                           A   348    
+C0BE65 0E03                A   349    		LD		C,3
+C0BE67 5BCD 43 10 C0       A   350    		CALL.IL		Xdos.ADL
+                           A   351    
+C0BE6C CBAF                A   352    		RES		5,A
+                           A   353    
+C0BE6E FE59                A   354    		CP		A,'Y'
+C0BE70 28 06               A   355    		JR		Z,$F
+                           A   356    
+C0BE72 FE4E                A   357    		CP		A,'N'
+C0BE74 CA 60 BD C0         A   358    		JP		Z,ProceedWithTransfer
+C0BE78                     A   359    $$:
+C0BE78 5BCD A3 C0 C0       A   360    		CALL.IL		DeleteTheFile
+                           A   361    
+C0BE7D 11 4A C3 C0         A   362    		ld  		DE,DFCB			;Then create new file
+C0BE81 3E00                A   363    		ld 		A,0			; Start at block 0
+C0BE83 32 6A C3 C0         A   364    		ld		(DFCBcr),A
+C0BE87 0E16                A   365    		ld 		C,CreateFile
+C0BE89 5BCD 43 10 C0       A   366    		CALL.IL		Xdos.ADL		; Returns A in 255 if error opening
+                           A   367    
+C0BE8E 3C                  A   368    		inc 		A
+C0BE8F CA FD C0 C0         A   369    		jp		Z,FailCreateFile
+                           A   370    
+C0BE93 3E01                A   371    		ld 		A,1			; The first packet is number 1
+C0BE95 32 41 C2 C0         A   372    		ld 		(pktNo),A
+C0BE99 3EFE                A   373    		ld 		A,255-1			; Also store the 1-complement of it
+C0BE9B 32 42 C2 C0         A   374    		ld 		(pktNo1c),A
+                           A   375    
+C0BE9F                     A   376    GetNewPacket:
+C0BE9F 3E14                A   377    		ld		A,20			; We retry 20 times before giving up
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  22
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+C0BEA1 32 3F C2 C0         A   378    		ld 		(retrycnt),A
+                           A   379    
+C0BEA5 3E05                A   380    NPloop:		ld 		A,5			; 5 Seconds of timeout before each new block
+C0BEA7 5BCD 5F C1 C0       A   381    		call.IL		GetCharTmo
+                           A   382    
+C0BEAC 30 48               A   383    		jr 		NC,NotPacketTimeout
+                           A   384    
+C0BEAE 21 3F C2 C0         A   385    		ld		HL,retrycnt		; Reached max number of retries?
+C0BEB2 35                  A   386    		dec 		(HL)
+C0BEB3 C2 ED BE C0         A   387    		jp 		NZ,$F
+                           A   388    
+C0BEB7 CD EE C1 C0         A   389    		CALL		InlinePrint		; Yes, print message and Exit
+C0BEBB 0D0A5472 616E736D   A   390    		db		CR,LF,'Transmssion failed due to NPloop timeout',CR,LF,LF,00
+C0BEC3 7373696F 6E206661 
+C0BECB 696C6564 20647565 
+C0BED3 20746F20 4E506C6F 
+C0BEDB 6F702074 696D656F 
+C0BEE3 75740D0A 0A00 
+C0BEE9 C3 4F C1 C0         A   391    		JP		Exitt
+                           A   392    
+C0BEED 0E15                A   393    $$:		ld 		C,NAK			; Send a NAK to the uploader
+C0BEEF 5BCD 16 C2 C0       A   394    		call.IL		SendCharToModem		;CONOUT
+                           A   395    
+C0BEF4 18 AF               A   396    		jr 		NPloop
+                           A   397    
+                           A   398    
+                           A   399    
+C0BEF6                     A   400    NotPacketTimeout:
+C0BEF6 FE04                A   401    		cp		A,EOT			; Did uploader say we're finished?
+C0BEF8 CA BD C0 C0         A   402    		jp		Z,Done			; Yes, then we're done
+                           A   403    
+C0BEFC FE18                A   404    		cp 		A,CAN			; Uploader wants to abort transfer?
+C0BEFE C2 26 BF C0         A   405    		jp 		NZ,NotCancelled		; Yes, then we're also done
+                           A   406    
+C0BF02 CD EE C1 C0         A   407    		CALL		InlinePrint
+C0BF06 0D0A5472 616E736D   A   408    		db		CR,LF,'Transmission cancelled',CR,LF,LF,00
+C0BF0E 69737369 6F6E2063 
+C0BF16 616E6365 6C6C6564 
+C0BF1E 0D0A0A00 
+C0BF22 C3 60 BD C0         A   409    		JP		ProceedWithTransfer
+                           A   410    
+                           A   411    
+                           A   412    
+                           A   413    
+C0BF26 FE01                A   414    NotCancelled:	cp		A,SOH			; Did we get a start-of-new-packet?
+C0BF28 C2 A5 BE C0         A   415    		jp		NZ,NPloop		; No, go back and try again
+                           A   416    
+C0BF2C 21 43 C2 C0         A   417    		ld		HL,packet		; Save the received char into the...
+C0BF30 77                  A   418    		ld		(HL),A			; ...packet buffer and...
+C0BF31 23                  A   419    		inc 		HL			; ...point to the next location
+                           A   420    ;	push 	HL
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  23
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+                           A   421    
+C0BF32 0683                A   422    		ld 		B,131			; Get 131 more characters for a full packet
+                           A   423    
+C0BF34 E5                  A   424    GetRestOfPacket: PUSH		HL
+C0BF35 C5                  A   425    		push 		BC
+C0BF36 3E05                A   426    		ld 		A,5			;1
+C0BF38 5BCD 5F C1 C0       A   427    		call.IL		GetCharTmo
+                           A   428    
+C0BF3D C1                  A   429    		pop 		BC
+C0BF3E E1                  A   430    		pop		HL			; Save the received char into the...
+C0BF3F 77                  A   431    		ld		(HL),A			; ...packet buffer and...
+C0BF40 23                  A   432    		inc 		HL			; ...point to the next location
+                           A   433    	;push 	HL
+                           A   434    
+C0BF41 10 F1               A   435    		djnz		GetRestOfPacket
+                           A   436    
+C0BF43 21 46 C2 C0         A   437    		ld		HL,packet +3		; Calculate checksum from 128 bytes of data
+C0BF47 0680                A   438    		ld		B,128
+C0BF49 3E00                A   439    		ld		A,00
+                           A   440    
+C0BF4B 86                  A   441    csloop:		add		A,(HL)			; Just add up the bytes
+C0BF4C 23                  A   442    		inc		HL
+C0BF4D 10 FC               A   443    		djnz		csloop
+                           A   444    
+C0BF4F AE                  A   445    		xor		A,(HL)			; HL points to the received checksum so
+C0BF50 CA 9E BF C0         A   446    		jp		Z,$F			; by XORing it to our sum we check for equality
+                           A   447    
+C0BF54 CD EE C1 C0         A   448    		CALL		InlinePrint
+C0BF58 0D0A5472 616E736D   A   449    		db		CR,LF,'Transmssion failed due to CSloop ... checksum does not match',CR,LF,LF,00
+C0BF60 7373696F 6E206661 
+C0BF68 696C6564 20647565 
+C0BF70 20746F20 43536C6F 
+C0BF78 6F70202E 2E2E2063 
+C0BF80 6865636B 73756D20 
+C0BF88 646F6573 206E6F74 
+C0BF90 206D6174 63680D0A 
+C0BF98 0A00 
+C0BF9A C3 39 C1 C0         A   450    		JP		Die
+                           A   451    
+C0BF9E 3A 41 C2 C0         A   452    $$:		ld		A,(pktNo)		; Check if agreement of packet numbers
+C0BFA2 4F                  A   453    		ld		C,A
+C0BFA3 3A 44 C2 C0         A   454    		ld		A,(packet +1)
+C0BFA7 B9                  A   455    		cp		A,C
+C0BFA8 CA EF BF C0         A   456    		jp		Z,$F
+                           A   457    
+C0BFAC CD EE C1 C0         A   458    		CALL		InlinePrint
+C0BFB0 0D0A5472 616E736D   A   459    		db		CR,LF,'Transmssion failed due to packet numbers do not agree',CR,LF,LF,00
+C0BFB8 7373696F 6E206661 
+C0BFC0 696C6564 20647565 
+C0BFC8 20746F20 7061636B 
+C0BFD0 6574206E 756D6265 
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  24
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+C0BFD8 72732064 6F206E6F 
+C0BFE0 74206167 7265650D 
+C0BFE8 0A0A00 
+C0BFEB C3 39 C1 C0         A   460    		JP		Die
+                           A   461    
+                           A   462    
+                           A   463    
+                           A   464    
+C0BFEF 3A 42 C2 C0         A   465    $$:		ld		A,(pktNo1c)		; Check if agreement of 1-compl packet numbers
+C0BFF3 4F                  A   466    		ld		C,A
+C0BFF4 3A 45 C2 C0         A   467    		ld		A,(packet +2)
+C0BFF8 B9                  A   468    		cp		C
+C0BFF9 CA 4E C0 C0         A   469    		jp		Z,$F
+                           A   470    
+C0BFFD CD EE C1 C0         A   471    		CALL		InlinePrint
+C0C001 0D0A5472 616E736D   A   472    		db		CR,LF,'Transmssion failed due to 1s complement packet numbers do not match',CR,LF,L
+C0C009 7373696F 6E206661 
+C0C011 696C6564 20647565 
+C0C019 20746F20 31732063 
+C0C021 6F6D706C 656D656E 
+C0C029 74207061 636B6574 
+C0C031 206E756D 62657273 
+C0C039 20646F20 6E6F7420 
+C0C041 6D617463 680D0A0A 
+C0C049 00 
+C0C04A C3 60 BD C0         A   473    		JP		ProceedWithTransfer
+                           A   474    
+                           A   475    
+C0C04E 11 46 C2 C0         A   476    $$:		ld		DE,packet +3		; Reset DMA address to the packet data buff
+C0C052 0E1A                A   477    		ld 		C,SetDMAadr
+C0C054 5BCD 43 10 C0       A   478    		CALL.IL		Xdos.ADL
+                           A   479    
+                           A   480    
+C0C059 11 4A C3 C0         A   481    		ld  		DE,DFCB			; File Description Block
+C0C05D 0E15                A   482    		ld 		C,WriteSequential
+C0C05F 5BCD 43 10 C0       A   483    		CALL.IL		Xdos.ADL
+                           A   484    
+                           A   485    
+C0C064 FE00                A   486    		cp		A,00			; Returns A=0 if ok
+C0C066 CA 8E C0 C0         A   487    		jp		Z,$F
+                           A   488    
+C0C06A CD EE C1 C0         A   489    		CALL		InlinePrint
+C0C06E 0D0A4661 696C6564   A   490    		db		CR,LF,'Failed writing to disk',CR,LF,LF,00
+C0C076 20777269 74696E67 
+C0C07E 20746F20 6469736B 
+C0C086 0D0A0A00 
+C0C08A C3 39 C1 C0         A   491    		JP		Die
+                           A   492    
+                           A   493    
+                           A   494    
+C0C08E 21 41 C2 C0         A   495    $$:		ld		HL,pktNo		; Update the packet counters
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  25
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+C0C092 34                  A   496    		inc 		(HL)
+C0C093 21 42 C2 C0         A   497    		ld		HL,pktNo1c
+C0C097 35                  A   498    		dec		(HL)
+                           A   499    
+C0C098 0E06                A   500    		ld 		C,ACK			; Tell uploader that we're happy with with
+C0C09A 5BCD 16 C2 C0       A   501    		call.IL		SendCharToModem		; packet and go back and fetch some more
+                           A   502    
+C0C09F C3 9F BE C0         A   503    		jp		GetNewPacket
+C0C0A3                     A   504    Cancelled:	;?
+                           A   505    
+C0C0A3 11 4A C3 C0         A   506    DeleteTheFile:	ld  		DE,DFCB			; Delete file first
+C0C0A7 0E13                A   507    		ld 		C,DeleteFile
+C0C0A9 5BCD 43 10 C0       A   508    		CALL.IL		Xdos.ADL		; Returns A=255 if error, but we don't care
+                           A   509    
+C0C0AE 5BC9                A   510    		RET.L
+                           A   511    
+C0C0B0 11 4A C3 C0         A   512    CloseTheFile:	ld  		DE,DFCB			; Close the file
+C0C0B4 0E10                A   513    		ld 		C,CloseFile
+C0C0B6 5BCD 43 10 C0       A   514    		CALL.IL		Xdos.ADL
+                           A   515    
+C0C0BB 5BC9                A   516    		RET.L
+                           A   517    
+                           A   518    
+C0C0BD                     A   519    Done:
+C0C0BD 5BCD B0 C0 C0       A   520    		call.IL		CloseTheFile
+C0C0C2 0E06                A   521    		ld		C,ACK			; Tell uploader we're done
+C0C0C4 5BCD 16 C2 C0       A   522    		call.IL		SendCharToModem
+                           A   523    
+                           A   524    
+                           A   525    ;	Print success message and filename
+                           A   526    
+                           A   527    ;		ld 		HL,msgSucces1
+C0C0C9 CD EE C1 C0         A   528    GoodFilename:	CALL		InlinePrint
+C0C0CD 0D0A4669 6C652000   A   529    		db		CR,LF,'File ',0
+                           A   530    
+C0C0D5 5BCD B3 C1 C0       A   531    		call.IL		PrintFilename
+                           A   532    
+                           A   533    
+C0C0DA CD EE C1 C0         A   534    		CALL		InlinePrint
+C0C0DE 20726563 65697665   A   535    		db		' received successfully',CR,LF,LF,LF,00
+C0C0E6 64207375 63636573 
+C0C0EE 7366756C 6C790D0A 
+C0C0F6 0A0A00 
+                           A   536    
+C0C0F9 C3 60 BD C0         A   537    		JP		ProceedWithTransfer
+                           A   538    
+                           A   539    ;		jr		Exitt
+                           A   540    
+C0C0FD                     A   541    FailCreateFile:	;ld		HL,msgFailCre
+C0C0FD CD EE C1 C0         A   542    		CALL		InlinePrint
+C0C101 4661696C 65642063   A   543    		db		'Failed creating file named ',00
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  26
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+C0C109 72656174 696E6720 
+C0C111 66696C65 206E616D 
+C0C119 65642000 
+                           A   544    
+C0C11D 5BCD B3 C1 C0       A   545    		call.IL		PrintFilename
+                           A   546    
+C0C122 21 3C C2 C0         A   547    		ld		HL,msgCRLF
+C0C126 5BCD 94 C1 C0       A   548    		call.IL 	PrintString0
+C0C12B 18 22               A   549    		jr		Exitt
+                           A   550    
+                           A   551    
+C0C12D 21 28 C2 C0         A   552    NoFileName:	ld 		HL,msgNoFile
+C0C131 CD 94 C1 C0         A   553    		call 		PrintString0
+C0C135 C3 60 BD C0         A   554    		JP		ProceedWithTransfer
+                           A   555    
+                           A   556    ;		jr		Exitt
+                           A   557    
+                           A   558    
+C0C139                     A   559    Die:
+C0C139 5BCD 94 C1 C0       A   560    		call.IL 	PrintString0		; Prints message and Exitts from program
+                           A   561    
+C0C13E 0E30                A   562    		LD		C,FlushBuffers
+C0C140 5BCD 43 10 C0       A   563    		CALL.IL		Xdos.ADL
+                           A   564    
+C0C145 5BCD B0 C0 C0       A   565    		call.IL		CloseTheFile
+                           A   566    
+C0C14A 5BCD A3 C0 C0       A   567    		call.IL		DeleteTheFile
+                           A   568    
+C0C14F 11FFFF00            A   569    Exitt:		LD		DE,%FFFF		;do not release memory segement, and terminate this process unc
+C0C153 0E8F                A   570    		LD		C,TerminateProcess
+C0C155 5BCD 43 10 C0       A   571    		CALL.IL		Xdos.ADL		;delay for a very long time instead of freezing the CPU
+                           A   572    
+C0C15A F3                  A   573    		DI					;should never arrive here, bujust in case ...
+C0C15B 18 FE               A   574    		JR		$
+                           A   575    
+                           A   576    
+                           A   577    ;
+                           A   578    ; Waits for up to A seconds for a character to become available and
+                           A   579    ; returns it in A without echo and Carry clear. If timeout then Carry
+                           A   580    ; it set.
+                           A   581    
+C0C15D                     A   582    DelayCounter:	DS	2
+                           A   583    
+                           A   584    
+C0C15F 21 5D C1 C0         A   585    GetCharTmo:	LD		HL,DelayCounter
+                           A   586    
+C0C163 47                  A   587    		LD		B,A
+C0C164 0E06                A   588    		LD		C,6
+C0C166 ED4C                A   589    		MLT		BC			;calculate the number of Ticks per second
+C0C168 71                  A   590    		LD		(HL),C			;initialize the counter
+                           A   591    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  27
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+C0C169 5BCD 01 C2 C0       A   592    		CALL.IL		GetModemInStatus	;check if a character has arrived
+C0C16E 20 1C               A   593    		JR		NZ,GotOne		;a character has arrived
+                           A   594    
+C0C170 110A0000            A   595    $$:		LD		DE,10
+C0C174 0E8D                A   596    		LD		C,XdosDelay
+C0C176 5BCD 43 10 C0       A   597    		CALL.IL		Xdos.ADL
+                           A   598    
+C0C17B 5BCD 01 C2 C0       A   599    		CALL.IL		GetModemInStatus	;check if a character has arrived
+C0C180 20 0A               A   600    		JR		NZ,GotOne		;a character has arrived
+                           A   601    
+C0C182 21 5D C1 C0         A   602    		LD		HL,DelayCounter
+                           A   603    
+C0C186 35                  A   604    		DEC		(HL)
+C0C187 20 E7               A   605    		JR		NZ,$B
+                           A   606    
+                           A   607    
+                           A   608    ;	fall through when all ticks have been exhausted
+                           A   609    
+C0C189 37                  A   610    		SCF
+C0C18A 5BC9                A   611    		RET.L
+                           A   612    
+                           A   613    
+C0C18C                     A   614    GotOne:
+C0C18C 5BCD 1F C2 C0       A   615    		CALL.IL		GetCharFromModem
+                           A   616    
+C0C191 B7                  A   617    		OR		A,A
+C0C192 5BC9                A   618    		RET.L
+                           A   619    
+                           A   620    
+                           A   621    ;
+                           A   622    ; Print message pointed top HL until 0
+                           A   623    ;
+C0C194                     A   624    PrintString0:
+C0C194 5D                  A   625    		LD		E,L
+C0C195 54                  A   626    		LD		D,H
+                           A   627    
+C0C196 0E09                A   628    		LD		C,9				;use the BDOS Print String function
+C0C198 5BCD 43 10 C0       A   629    		CALL.IL		Xdos.ADL
+                           A   630    
+C0C19D 5BC9                A   631    		RET.L
+                           A   632    
+                           A   633    
+                           A   634    ;	Prints the 'B' bytes long string pointed to by HL, but no spaces
+                           A   635    
+C0C19F E5                  A   636    PrintNoSpaceB:	PUSH		HL
+C0C1A0 C5                  A   637    		push		BC
+                           A   638    
+C0C1A1 7E                  A   639    		ld		A,(HL)				; Get character pointed to by HL
+C0C1A2 5F                  A   640    		LD		E,A
+C0C1A3 0E04                A   641    		LD		C,4
+C0C1A5 FE20                A   642    		cp		A,' '				; Don't print spaces
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  28
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+                           A   643    
+C0C1A7 5BC4 43 10 C0       A   644    		CALL.IL		NZ,Xdos.ADL
+                           A   645    
+C0C1AC C1                  A   646    		pop		BC
+C0C1AD E1                  A   647    		POP		HL
+                           A   648    
+C0C1AE 23                  A   649    		inc		HL				; Advance to next character
+C0C1AF 10 EE               A   650    		djnz		PrintNoSpaceB			; Loop until B=0
+                           A   651    
+C0C1B1 5BC9                A   652    		ret.L
+                           A   653    
+                           A   654    
+                           A   655    
+C0C1B3 3A 4A C3 C0         A   656    PrintFilename:	ld		A,(DFCB)		; Print the drive
+C0C1B7 B7                  A   657    		or		A,A			; If Default drive,then...
+C0C1B8 28 13               A   658    		jr		Z,PFnoDrive		; ...don't print the drive name
+                           A   659    
+C0C1BA C640                A   660    		add		A,'@'			; The drives are numbered 1-16...
+C0C1BC 5F                  A   661    		LD		E,A
+C0C1BD 0E04                A   662    		LD		C,4
+C0C1BF 5BCD 43 10 C0       A   663    		CALL.IL		Xdos.ADL
+                           A   664    
+C0C1C4 1E3A                A   665    		LD		E,':'
+C0C1C6 0E04                A   666    		LD		C,4
+C0C1C8 5BCD 43 10 C0       A   667    		CALL.IL		Xdos.ADL
+                           A   668    
+C0C1CD 21 4B C3 C0         A   669    PFnoDrive:	ld		HL,DFCB+1 		; Start of filename in File Control Block
+C0C1D1 0608                A   670    		ld		B,8			; First part is 8 characters
+C0C1D3 5BCD 9F C1 C0       A   671    		call.IL		PrintNoSpaceB 
+                           A   672    
+C0C1D8 1E2E                A   673    		LD		E,'.'			; Print the dot between filname & extension
+C0C1DA 0E04                A   674    		LD		C,4
+C0C1DC 5BCD 43 10 C0       A   675    		CALL.IL		Xdos.ADL
+                           A   676    
+C0C1E1 0603                A   677    		ld 		B,3			; Then print the extension
+C0C1E3 21 53 C3 C0         A   678    		ld		HL,DFCB+9
+C0C1E7 5BCD 9F C1 C0       A   679    		call.IL		PrintNoSpaceB
+                           A   680    
+C0C1EC 5BC9                A   681    		ret.L
+                           A   682    
+                           A   683    
+                           A   684    
+                           A   685    ;	enter: DE -> base of text
+                           A   686    ;
+C0C1EE D1                  A   687    InlinePrint:	POP		DE
+C0C1EF D5                  A   688    		PUSH		DE
+C0C1F0 0E09                A   689    		LD		C,PrintString
+C0C1F2 5BCD 43 10 C0       A   690    		CALL.IL		Xdos.ADL
+                           A   691    
+C0C1F7 E1                  A   692    		POP		HL			;get back base address of text string
+C0C1F8 3E00                A   693    		LD		A,00			;end of text tring marker
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  29
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+C0C1FA 01500000            A   694    		LD		BC,80			;search for up to 80 characters
+C0C1FE EDB1                A   695    		CPIR					;search for marker and HL will point to return address
+                           A   696    
+C0C200 E9                  A   697    		JP		(HL)
+                           A   698    
+                           A   699    
+                           A   700    
+                           A   701    
+                           A   702    ; BIOS jump table vectors to be patched
+                           A   703    ;
+                           A   704    ;CONST:	jp 	0ff06h	; A=0 if no character is ready, 0FFh if one is
+                           A   705    ;CONIN:	jp	0ff09h	; Wait until character ready available and return in A
+                           A   706    ;CONOUT:	jp	0ff0ch	; Write the character in C to the screen
+                           A   707    
+                           A   708    
+                           A   709    
+                           A   710    
+                           A   711    	external		ConsoleStatusADL, ConsoleInputADL, ConOutStatusADL, ConsoleOutputADL
+                           A   712    
+                           A   713    ;	Handles in/out ports for data and status
+                           A   714    
+                           A   715    
+C0C201                     A   716    GetModemInStatus:
+C0C201 1605                A   717    		LD		D,DeviceNum
+C0C203 5BCD 97 3B C0       A   718    		CALL.IL		ConsoleStatusADL	;0E012h
+                           A   719    
+C0C208 5BC9                A   720    		RET.L
+                           A   721    
+                           A   722    
+C0C20A                     A   723    GetModemOutStatus:
+C0C20A 1605                A   724    		LD		D,DeviceNum
+C0C20C 5BCD 4A 3C C0       A   725    		CALL.IL		ConOutStatusADL		;0E018h
+                           A   726    
+C0C211 C1                  A   727    		POP		BC
+C0C212 D1                  A   728    		POP		DE
+C0C213 E1                  A   729    		POP		HL
+C0C214 5BC9                A   730    		RET.L
+                           A   731    
+                           A   732    
+C0C216                     A   733    SendCharToModem:
+C0C216 1605                A   734    		LD		D,DeviceNum
+C0C218 5BCD 64 3C C0       A   735    		CALL.IL		ConsoleOutputADL	;0E01Bh		;out modem data port
+                           A   736    
+C0C21D 5BC9                A   737    		RET.L
+                           A   738    
+                           A   739    
+C0C21F                     A   740    GetCharFromModem:
+C0C21F 1605                A   741    		LD		D,DeviceNum
+C0C221 5BCD AD 3B C0       A   742    		CALL.IL		ConsoleInputADL		;0E015h	in modem data port
+                           A   743    
+C0C226 5BC9                A   744    		RET.L
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  30
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+                           A   745    
+                           A   746    
+                           A   747    ;	Message strings
+                           A   748    
+C0C228 46696C65 6E616D65   A   749    msgNoFile: 	DB		'Filename expected',CR,LF,0
+C0C230 20657870 65637465 
+C0C238 640D0A00 
+C0C23C 0D0A00              A   750    msgCRLF:   	DB		CR,LF,0
+                           A   751    
+                           A   752    
+                           A   753    ;	Variables
+                           A   754    
+C0C23F                     A   755    retrycnt:	DS 		1	; Counter for retries before giving up
+C0C240                     A   756    chksum:	 	DS		1	; For claculating the ckecksum of the packet
+C0C241                     A   757    pktNo:	 	DS 		1 	; Current packet Number
+C0C242                     A   758    pktNo1c: 	DS 		1 	; Current packet Number 1-complemented
+C0C243                     A   759    packet:	 	DS 		1	; SOH
+C0C244                     A   760    		DS		1	; PacketN
+C0C245                     A   761    		DS		1	; -PacketNo,
+C0C246                     A   762    		DS		128	; data*128,
+C0C2C6                     A   763    		DS		1 	; chksum
+                           A   764    
+                           A   765    
+C0C2C7 CDC2                A   766    PFCB:		dw		ConsoleBuffer +2 & %FFFF
+C0C2C9 4AC3                A   767    		dw		DFCB & %FFFF
+                           A   768    
+                           A   769    
+                           A   770    
+C0C2CB 0F00                A   771    ConsoleBuffer:	db		15,00
+C0C2CD                     A   772    		ds		15
+C0C2DC                     A   773    		ds		110
+                           A   774    
+C0C34A 00                  A   775    DFCB:		db		0		;drive 
+C0C34B 20202020 20202020   A   776    		db		'           '
+C0C353 202020 
+C0C356 00 00 00 00 00 00   A   777    		blkb		30,00
+C0C35C 00 00 00 00 00 00 
+C0C362 00 00 00 00 00 00 
+C0C368 00 00 00 00 00 00 
+C0C36E 00 00 00 00 00 00 
+                           A   778    
+                           A   779    
+                           A   780    
+                           A   781    
+                           A   782    
+                           A   783    
+C0C374                     A   784    scratch:	ds	300
+                           A   785    
+C0C4A0                     A   786    dbuf:		DS 	512
+                           A   787    
+                           A   788    
+Zilog eZ80 Macro Assembler Version 4.3 (19073001) RELISTED                                      20-Jul-25     17:03:25     page:  31
+
+                                                             XmodemRCV
+
+PC     Object              I  Line    Source C:\ZILOGD~1\ZTP\ZTP24~1.1_L\ZTP\MPM_9_~1\MPM-eZ80\XmodemRCV.asm
+C0C6A0 E5 E5 E5 E5 E5 E5   A   789    EraseImage:	blkb	128,%E5
+C0C6A6 E5 E5 E5 E5 E5 E5 
+C0C6AC E5 E5 E5 E5 E5 E5 
+C0C6B2 E5 E5 E5 E5 E5 E5 
+C0C6B8 E5 E5 E5 E5 E5 E5 
+C0C6BE E5 E5 E5 E5 E5 E5 
+C0C6C4 E5 E5 E5 E5 E5 E5 
+C0C6CA E5 E5 E5 E5 E5 E5 
+C0C6D0 E5 E5 E5 E5 E5 E5 
+C0C6D6 E5 E5 E5 E5 E5 E5 
+C0C6DC E5 E5 E5 E5 E5 E5 
+C0C6E2 E5 E5 E5 E5 E5 E5 
+C0C6E8 E5 E5 E5 E5 E5 E5 
+C0C6EE E5 E5 E5 E5 E5 E5 
+C0C6F4 E5 E5 E5 E5 E5 E5 
+C0C6FA E5 E5 E5 E5 E5 E5 
+C0C700 E5 E5 E5 E5 E5 E5 
+C0C706 E5 E5 E5 E5 E5 E5 
+C0C70C E5 E5 E5 E5 E5 E5 
+C0C712 E5 E5 E5 E5 E5 E5 
+C0C718 E5 E5 E5 E5 E5 E5 
+C0C71E E5 E5 
+                           A   790    
+                           A   791    
+                           A   792    
+                           A   793    	END
+
+
+Errors: 0
+Warnings: 0
+Lines Assembled: 1433
